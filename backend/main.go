@@ -422,6 +422,25 @@ func main() {
 	}
 }
 
+func isAllowedOrigin(origin string, allowedOrigins map[string]bool) bool {
+	if origin == "" {
+		return false
+	}
+	if allowedOrigins[origin] {
+		return true
+	}
+	// Support any port on localhost / 127.0.0.1 for running multiple Vite dev servers
+	if strings.HasPrefix(origin, "http://localhost:") ||
+		strings.HasPrefix(origin, "https://localhost:") ||
+		strings.HasPrefix(origin, "http://127.0.0.1:") ||
+		strings.HasPrefix(origin, "https://127.0.0.1:") ||
+		origin == "http://localhost" ||
+		origin == "http://127.0.0.1" {
+		return true
+	}
+	return false
+}
+
 func CORSMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		origin := c.Request.Header.Get("Origin")
@@ -441,7 +460,7 @@ func CORSMiddleware() gin.HandlerFunc {
 			}
 		}
 
-		if allowedOrigins[origin] {
+		if isAllowedOrigin(origin, allowedOrigins) {
 			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
 		}
 
