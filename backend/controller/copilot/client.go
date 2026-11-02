@@ -33,7 +33,20 @@ type LLMClient interface {
 }
 
 func GetLLMClient() LLMClient {
-	// If GEMINI_API_KEY is present and not empty, use Gemini
+	// 1. If OLLAMA_API_URL is configured, prioritize local Ollama
+	if ollamaURL := strings.TrimSpace(os.Getenv("OLLAMA_API_URL")); ollamaURL != "" {
+		model := os.Getenv("OLLAMA_MODEL")
+		if model == "" {
+			model = "qwen2.5:7b"
+		}
+		return &OpenAIClient{
+			APIKey:  "ollama",
+			Model:   model,
+			BaseURL: strings.TrimRight(ollamaURL, "/"),
+		}
+	}
+
+	// 2. If GEMINI_API_KEY is present and not empty, use Gemini
 	if key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY")); key != "" {
 		model := os.Getenv("GEMINI_MODEL")
 		if model == "" {
@@ -42,7 +55,7 @@ func GetLLMClient() LLMClient {
 		return &GeminiClient{APIKey: key, Model: model}
 	}
 
-	// If OPENAI_API_KEY is present and not empty, use OpenAI
+	// 3. If OPENAI_API_KEY is present and not empty, use OpenAI
 	if key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY")); key != "" {
 		model := os.Getenv("OPENAI_MODEL")
 		if model == "" {
@@ -258,8 +271,9 @@ func (client *GeminiClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 // ─────────────────────────────────────────────────────────────
 
 type OpenAIClient struct {
-	APIKey string
-	Model  string
+	APIKey  string
+	Model   string
+	BaseURL string
 }
 
 type openAIChatRequest struct {
@@ -293,7 +307,13 @@ type openAIChatResponse struct {
 }
 
 func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMessage, emitter func(SSEMessage)) error {
-	emitter(SSEMessage{Type: EventThinking, Content: "กำลังเชื่อมต่อกับ AI Engine..."})
+	thinkingMsg := "กำลังเชื่อมต่อกับ AI Engine..."
+	endpoint := "https://api.openai.com/v1/chat/completions"
+	if client.BaseURL != "" {
+		endpoint = client.BaseURL + "/chat/completions"
+		thinkingMsg = fmt.Sprintf("กำลังคิดผ่าน Ollama (%s)...", client.Model)
+	}
+	emitter(SSEMessage{Type: EventThinking, Content: thinkingMsg})
 
 	openAIMsgs := []openAIMessage{
 		{Role: "system", Content: SystemPrompt},
@@ -324,17 +344,22 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 			return err
 		}
 
-		httpReq, err := http.NewRequestWithContext(c.Request.Context(), "POST", "https://api.openai.com/v1/chat/completions", bytes.NewBuffer(jsonBytes))
+		httpReq, err := http.NewRequestWithContext(c.Request.Context(), "POST", endpoint, bytes.NewBuffer(jsonBytes))
 		if err != nil {
 			return err
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
-		httpReq.Header.Set("Authorization", "Bearer "+client.APIKey)
+		if client.APIKey != "" && client.APIKey != "ollama" {
+			httpReq.Header.Set("Authorization", "Bearer "+client.APIKey)
+		}
 
-		httpClient := &http.Client{Timeout: 30 * time.Second}
+		httpClient := &http.Client{Timeout: 90 * time.Second}
 		resp, err := httpClient.Do(httpReq)
 		if err != nil {
-			return (&SmartLocalAgent{}).Chat(c, roleID, messages, emitter)
+			log.Printf("LLM endpoint connection error (%s): %v", endpoint, err)
+			return (&SmartLocalAgent{
+				Notice: fmt.Sprintf("⚠️ ไม่สามารถเชื่อมต่อกับโมเดลที่ %s ได้ (%v) — สลับมาใช้ Smart Local Agent ชั่วคราวครับ", endpoint, err),
+			}).Chat(c, roleID, messages, emitter)
 		}
 
 		body, err := io.ReadAll(resp.Body)

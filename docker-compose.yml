@@ -397,9 +397,13 @@ services:
       - ZAP_API_KEY=${ZAP_API_KEY}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OLLAMA_API_URL=${OLLAMA_API_URL:-}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b}
       # Route every `docker` / `docker compose` call through the filtered proxy
       # instead of a locally-mounted socket.
       - DOCKER_HOST=tcp://docker-socket-proxy:2375
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - pg-gvm
       - zap
