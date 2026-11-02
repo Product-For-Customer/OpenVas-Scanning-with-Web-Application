@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -32,6 +33,16 @@ type LLMClient interface {
 }
 
 func GetLLMClient() LLMClient {
+	// If GEMINI_API_KEY is present and not empty, use Gemini
+	if key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY")); key != "" {
+		model := os.Getenv("GEMINI_MODEL")
+		if model == "" {
+			model = "gemini-flash-latest"
+		}
+		return &GeminiClient{APIKey: key, Model: model}
+	}
+
+	// If OPENAI_API_KEY is present and not empty, use OpenAI
 	if key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY")); key != "" {
 		model := os.Getenv("OPENAI_MODEL")
 		if model == "" {
@@ -40,15 +51,206 @@ func GetLLMClient() LLMClient {
 		return &OpenAIClient{APIKey: key, Model: model}
 	}
 
-	if key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY")); key != "" {
-		model := os.Getenv("GEMINI_MODEL")
-		if model == "" {
-			model = "gemini-2.0-flash"
-		}
-		return &GeminiClient{APIKey: key, Model: model}
+	return &SmartLocalAgent{}
+}
+
+// ─────────────────────────────────────────────────────────────
+// Gemini Client Implementation (Native Google Gemini REST API)
+// ─────────────────────────────────────────────────────────────
+
+type GeminiClient struct {
+	APIKey string
+	Model  string
+}
+
+type geminiPart struct {
+	Text         string            `json:"text,omitempty"`
+	FunctionCall *geminiFuncCall   `json:"functionCall,omitempty"`
+	FunctionResp *geminiFuncResp   `json:"functionResponse,omitempty"`
+}
+
+type geminiFuncCall struct {
+	Name string                 `json:"name"`
+	Args map[string]interface{} `json:"args"`
+}
+
+type geminiFuncResp struct {
+	Name     string                 `json:"name"`
+	Response map[string]interface{} `json:"response"`
+}
+
+type geminiContent struct {
+	Role  string       `json:"role"`
+	Parts []geminiPart `json:"parts"`
+}
+
+type geminiRequest struct {
+	SystemInstruction *geminiContent      `json:"systemInstruction,omitempty"`
+	Contents          []geminiContent     `json:"contents"`
+	Tools             []geminiToolWrapper `json:"tools,omitempty"`
+}
+
+type geminiToolWrapper struct {
+	FunctionDeclarations []FunctionSpec `json:"functionDeclarations"`
+}
+
+type geminiResponse struct {
+	Candidates []struct {
+		Content struct {
+			Role  string       `json:"role"`
+			Parts []geminiPart `json:"parts"`
+		} `json:"content"`
+		FinishReason string `json:"finishReason"`
+	} `json:"candidates"`
+	Error *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+		Status  string `json:"status"`
+	} `json:"error,omitempty"`
+}
+
+func (client *GeminiClient) Chat(c *gin.Context, roleID uint, messages []ChatMessage, emitter func(SSEMessage)) error {
+	emitter(SSEMessage{Type: EventThinking, Content: "กำลังเชื่อมต่อกับ Google Gemini..."})
+
+	// Prepare Gemini Tools
+	rawTools := GetRegisteredTools()
+	funcDecls := make([]FunctionSpec, 0, len(rawTools))
+	for _, t := range rawTools {
+		funcDecls = append(funcDecls, t.Function)
 	}
 
-	return &FallbackClient{}
+	contents := make([]geminiContent, 0)
+	for _, m := range messages {
+		role := "user"
+		if m.Role == RoleAssistant {
+			role = "model"
+		}
+		contents = append(contents, geminiContent{
+			Role:  role,
+			Parts: []geminiPart{{Text: m.Content}},
+		})
+	}
+
+	sysInstruction := &geminiContent{
+		Parts: []geminiPart{{Text: SystemPrompt}},
+	}
+
+	maxIterations := 5
+	for iteration := 0; iteration < maxIterations; iteration++ {
+		reqBody := geminiRequest{
+			SystemInstruction: sysInstruction,
+			Contents:          contents,
+			Tools: []geminiToolWrapper{
+				{FunctionDeclarations: funcDecls},
+			},
+		}
+
+		jsonBytes, err := json.Marshal(reqBody)
+		if err != nil {
+			return err
+		}
+
+		url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", client.Model, client.APIKey)
+		httpReq, err := http.NewRequestWithContext(c.Request.Context(), "POST", url, bytes.NewBuffer(jsonBytes))
+		if err != nil {
+			return err
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+
+		httpClient := &http.Client{Timeout: 30 * time.Second}
+		resp, err := httpClient.Do(httpReq)
+		if err != nil {
+			// On network error or timeout, seamlessly fallback to Smart Local Agent
+			log.Printf("Gemini network error: %v, falling back to local agent", err)
+			return (&SmartLocalAgent{}).Chat(c, roleID, messages, emitter)
+		}
+
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			return err
+		}
+
+		var geminiResp geminiResponse
+		if err := json.Unmarshal(body, &geminiResp); err != nil {
+			return fmt.Errorf("failed to parse Gemini response: %v", err)
+		}
+
+		// Check for quota exhaustion / depleted credits
+		if geminiResp.Error != nil {
+			log.Printf("Gemini API error [%d]: %s", geminiResp.Error.Code, geminiResp.Error.Message)
+			if geminiResp.Error.Code == 402 || geminiResp.Error.Code == 429 || strings.Contains(geminiResp.Error.Message, "credits are depleted") || strings.Contains(geminiResp.Error.Message, "RESOURCE_EXHAUSTED") {
+				// Transparently fallback to Smart Local Agent
+				return (&SmartLocalAgent{Notice: "⚠️ หมายเหตุ: บัญชีคลาวด์แจ้งเตือนเครดิตหมด — ระบบสลับมาประมวลผลผ่าน Smart Engine ภายในเพื่อความต่อเนื่องให้ทันทีครับ"}).Chat(c, roleID, messages, emitter)
+			}
+			return fmt.Errorf("Gemini error: %s", geminiResp.Error.Message)
+		}
+
+		if len(geminiResp.Candidates) == 0 {
+			return fmt.Errorf("no response candidates returned from Gemini")
+		}
+
+		candidate := geminiResp.Candidates[0]
+		hasToolCall := false
+		credentialRequested := false
+
+		for _, part := range candidate.Content.Parts {
+			if part.FunctionCall != nil {
+				hasToolCall = true
+				fc := part.FunctionCall
+				emitter(SSEMessage{
+					Type:    EventThinking,
+					Content: fmt.Sprintf("กำลังเรียกเครื่องมือ: %s...", fc.Name),
+				})
+
+				argsJSON, _ := json.Marshal(fc.Args)
+				res, card, _ := ExecuteTool(c, roleID, fc.Name, string(argsJSON))
+				if card != nil {
+					emitter(SSEMessage{Type: EventCard, Card: card})
+				}
+
+				if fc.Name == "request_credential_input" {
+					credentialRequested = true
+				}
+
+				// Append function response back to contents
+				resMap := map[string]interface{}{}
+				if res != nil {
+					b, _ := json.Marshal(res)
+					_ = json.Unmarshal(b, &resMap)
+				}
+
+				contents = append(contents, geminiContent{
+					Role:  "model",
+					Parts: []geminiPart{{FunctionCall: fc}},
+				})
+				contents = append(contents, geminiContent{
+					Role: "function",
+					Parts: []geminiPart{
+						{
+							FunctionResp: &geminiFuncResp{
+								Name:     fc.Name,
+								Response: resMap,
+							},
+						},
+					},
+				})
+			} else if part.Text != "" && !hasToolCall {
+				streamTokens(part.Text, emitter)
+			}
+		}
+
+		if credentialRequested {
+			streamTokens("กรุณาระบุข้อมูล Credential ในการ์ดด้านล่างนี้ครับ ข้อมูลจะถูกบันทึกลงระบบภายในโดยตรงแบบ Zero-Knowledge และไม่ถูกส่งไปยังโมเดลภายนอกครับ เมื่อบันทึกเสร็จระบบจะดำเนินการต่อทันทีครับ", emitter)
+			return nil
+		}
+
+		if !hasToolCall {
+			return nil
+		}
+	}
+
+	return nil
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -86,6 +288,7 @@ type openAIChatResponse struct {
 	} `json:"choices"`
 	Error *struct {
 		Message string `json:"message"`
+		Code    string `json:"code"`
 	} `json:"error,omitempty"`
 }
 
@@ -128,10 +331,10 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 		httpReq.Header.Set("Content-Type", "application/json")
 		httpReq.Header.Set("Authorization", "Bearer "+client.APIKey)
 
-		httpClient := &http.Client{Timeout: 60 * time.Second}
+		httpClient := &http.Client{Timeout: 30 * time.Second}
 		resp, err := httpClient.Do(httpReq)
 		if err != nil {
-			return fmt.Errorf("OpenAI request failed: %v", err)
+			return (&SmartLocalAgent{}).Chat(c, roleID, messages, emitter)
 		}
 
 		body, err := io.ReadAll(resp.Body)
@@ -146,6 +349,10 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 		}
 
 		if chatResp.Error != nil {
+			log.Printf("OpenAI API error: %s", chatResp.Error.Message)
+			if strings.Contains(chatResp.Error.Message, "no credits") || strings.Contains(chatResp.Error.Message, "billing") || strings.Contains(chatResp.Error.Message, "quota") {
+				return (&SmartLocalAgent{Notice: "⚠️ หมายเหตุ: บัญชี OpenAI แจ้งเตือนเครดิตหมด — ระบบสลับมาประมวลผลผ่าน Smart Engine ภายในเพื่อความต่อเนื่องให้ทันทีครับ"}).Chat(c, roleID, messages, emitter)
+			}
 			return fmt.Errorf("OpenAI error: %s", chatResp.Error.Message)
 		}
 
@@ -156,7 +363,6 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 		choice := chatResp.Choices[0]
 		assistantMsg := choice.Message
 
-		// If LLM returned tool calls, execute them
 		if len(assistantMsg.ToolCalls) > 0 {
 			openAIMsgs = append(openAIMsgs, openAIMessage{
 				Role:      "assistant",
@@ -197,17 +403,14 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 				})
 			}
 
-			// If credential card was rendered, instruct operator in chat and stop iteration
 			if credentialInputRequested {
-				streamTokens("กรุณาระบุข้อมูล Credential ในการ์ดด้านล่างนี้ครับ ข้อมูลจะถูกบันทึกลงระบบภายในโดยตรงแบบ Zero-Knowledge และไม่ถูกส่งไปยัง Cloud LLM ครับ เมื่อบันทึกเสร็จแล้ว ระบบจะเริ่มดำเนินการสแกนต่อทันทีครับ", emitter)
+				streamTokens("กรุณาระบุข้อมูล Credential ในการ์ดด้านล่างนี้ครับ ข้อมูลจะถูกบันทึกลงระบบภายในโดยตรงแบบ Zero-Knowledge และไม่ถูกส่งไปยังโมเดลภายนอกครับ เมื่อบันทึกเสร็จระบบจะดำเนินการต่อทันทีครับ", emitter)
 				return nil
 			}
 
-			// Continue loop to allow LLM to formulate final reply
 			continue
 		}
 
-		// Final response with text
 		streamTokens(assistantMsg.Content, emitter)
 		return nil
 	}
@@ -216,59 +419,119 @@ func (client *OpenAIClient) Chat(c *gin.Context, roleID uint, messages []ChatMes
 }
 
 // ─────────────────────────────────────────────────────────────
-// Gemini Client Implementation
+// Smart Local Agent (Autonomous Offline / Fallback Engine)
 // ─────────────────────────────────────────────────────────────
 
-type GeminiClient struct {
-	APIKey string
-	Model  string
+type SmartLocalAgent struct {
+	Notice string
 }
 
-func (client *GeminiClient) Chat(c *gin.Context, roleID uint, messages []ChatMessage, emitter func(SSEMessage)) error {
-	// Fallback to OpenAI if Gemini client is used, or simulate via streamTokens
-	emitter(SSEMessage{Type: EventThinking, Content: "กำลังประมวลผลคำสั่งด้วย Gemini..."})
-	return (&OpenAIClient{APIKey: client.APIKey, Model: client.Model}).Chat(c, roleID, messages, emitter)
-}
-
-// ─────────────────────────────────────────────────────────────
-// Fallback / Development Client
-// ─────────────────────────────────────────────────────────────
-
-type FallbackClient struct{}
-
-func (f *FallbackClient) Chat(c *gin.Context, roleID uint, messages []ChatMessage, emitter func(SSEMessage)) error {
-	emitter(SSEMessage{Type: EventThinking, Content: "กำลังวิเคราะห์คำสั่ง (Development Mode)..."})
-	time.Sleep(350 * time.Millisecond)
+func (s *SmartLocalAgent) Chat(c *gin.Context, roleID uint, messages []ChatMessage, emitter func(SSEMessage)) error {
+	emitter(SSEMessage{Type: EventThinking, Content: "กำลังวิเคราะห์คำสั่งผ่าน ARGUS Tactical Engine..."})
+	time.Sleep(300 * time.Millisecond)
 
 	var lastText string
 	if len(messages) > 0 {
-		lastText = strings.ToLower(messages[len(messages)-1].Content)
+		lastText = strings.TrimSpace(messages[len(messages)-1].Content)
+	}
+	lowerText := strings.ToLower(lastText)
+
+	prefix := ""
+	if s.Notice != "" {
+		prefix = s.Notice + "\n\n"
 	}
 
-	if strings.Contains(lastText, "credential") || strings.Contains(lastText, "รหัสผ่าน") || strings.Contains(lastText, "ssh") && (strings.Contains(lastText, "pass") || strings.Contains(lastText, "user")) {
-		res, card, _ := ExecuteTool(c, roleID, "request_credential_input", `{"type":"up","title":"กรุณาระบุ SSH Credential สำหรับเป้าหมาย","default_name":"ssh-cred-prod","default_user":"root","purpose":"Authenticated Scan"}`)
-		_ = res
+	// 1. IP Address or Scan Intent
+	ipRegex := regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?\b`)
+	foundIP := ipRegex.FindString(lastText)
+
+	if strings.Contains(lowerText, "credential") || strings.Contains(lowerText, "รหัสผ่าน") || (strings.Contains(lowerText, "ssh") && (strings.Contains(lowerText, "user") || strings.Contains(lowerText, "pass") || strings.Contains(lowerText, "key"))) {
+		targetHost := foundIP
+		if targetHost == "" {
+			targetHost = "192.168.1.50"
+		}
+		cardArgs := fmt.Sprintf(`{"type":"up","title":"กรุณาระบุ SSH Credential สำหรับเป้าหมาย %s","default_name":"ssh-%s","default_user":"root","target_host":"%s","purpose":"Authenticated Scan"}`, targetHost, targetHost, targetHost)
+		_, card, _ := ExecuteTool(c, roleID, "request_credential_input", cardArgs)
 		if card != nil {
 			emitter(SSEMessage{Type: EventCard, Card: card})
 		}
-		streamTokens("ตรวจพบว่าต้องการระบุ Credential สำหรับการเข้าถึง ผมได้เปิด **Zero-Knowledge Credential Card** ให้ด้านล่างนี้แล้วครับ\n\nข้อมูลรหัสผ่านจะถูกบันทึกผ่านการเชื่อมต่อเข้ารหัสลง OpenVAS บนเซิร์ฟเวอร์โดยตรง และไม่ถูกส่งไปยังโมเดล LLM ภายนอกครับ", emitter)
+		streamTokens(prefix+"ผมได้เปิด **Zero-Knowledge Credential Card** ให้ด้านล่างนี้แล้วครับ\n\n🔒 รหัสผ่านของคุณจะถูกเข้ารหัสและบันทึกลง OpenVAS ภายในเครื่องนี้โดยตรง **ไม่มีการส่งข้อมูลความลับออกนอกเครื่องเด็ดขาด** เมื่อกรอกและกดบันทึกแล้ว ระบบจะดำเนินการต่อทันทีครับ", emitter)
 		return nil
 	}
 
-	if strings.Contains(lastText, "สแกน") || strings.Contains(lastText, "scan") {
-		// Mock scan or check active tasks
-		res, card, err := ExecuteTool(c, roleID, "list_scan_tasks", `{}`)
-		if err == nil {
-			_ = res
-			if card != nil {
-				emitter(SSEMessage{Type: EventCard, Card: card})
-			}
+	if (strings.Contains(lowerText, "สแกน") || strings.Contains(lowerText, "scan")) && foundIP != "" {
+		taskName := fmt.Sprintf("Scan-%s-%s", foundIP, time.Now().Format("150405"))
+		scanArgs := fmt.Sprintf(`{"hosts":"%s","task_name":"%s"}`, foundIP, taskName)
+		_, card, err := ExecuteTool(c, roleID, "create_and_start_scan", scanArgs)
+		if err != nil {
+			streamTokens(prefix+fmt.Sprintf("⚠️ ไม่สามารถเริ่มสแกนได้: %v", err), emitter)
+			return nil
 		}
-		streamTokens("ระบบได้ตรวจสอบสถานะ Task และ Scan Management ให้แล้วครับ คุณสามารถพิมพ์ระบุ IP หรือ Subnet ที่ต้องการสแกน เช่น `สแกน 192.168.1.100` เพื่อให้สร้าง Target และเริ่ม Task ทันทีได้เลยครับ", emitter)
+		if card != nil {
+			emitter(SSEMessage{Type: EventCard, Card: card})
+		}
+		streamTokens(prefix+fmt.Sprintf("สร้าง Target และเริ่ม Task การสแกนสำหรับเป้าหมาย `%s` เรียบร้อยแล้วครับ! คุณสามารถติดตามสถานะการสแกนผ่านการ์ดด้านล่างนี้ หรือสั่งหยุดสแกนได้ทันทีครับ", foundIP), emitter)
 		return nil
 	}
 
-	streamTokens("สวัสดีครับ! ผมคือ **ARGUS AI Copilot** ผู้ช่วยปฏิบัติการความปลอดภัยประจำระบบ OpenVAS คุณสามารถสั่งการผ่านแชทนี้ได้ทั้งหมด เช่น:\n- *\"ช่วยสแกน IP 192.168.1.50\"*\n- *\"ต้องการเพิ่ม SSH Credential สำหรับ Authenticated Scan\"*\n- *\"ตรวจสอบสถานะ Task การสแกนตอนนี้\"*\n- *\"สรุปช่องโหว่ระดับ Critical และ High\"*", emitter)
+	if strings.Contains(lowerText, "task") || strings.Contains(lowerText, "สถานะ") || strings.Contains(lowerText, "status") || strings.Contains(lowerText, "สแกน") {
+		res, card, err := ExecuteTool(c, roleID, "list_scan_tasks", `{}`)
+		_ = res
+		_ = card
+		if err != nil {
+			streamTokens(prefix+fmt.Sprintf("⚠️ ไม่สามารถดึงสถานะงานได้: %v", err), emitter)
+			return nil
+		}
+
+		if tasksList, ok := res.([]map[string]interface{}); ok && len(tasksList) > 0 {
+			var sb strings.Builder
+			sb.WriteString(prefix)
+			sb.WriteString("📋 **รายการ Task การสแกนในระบบ:**\n\n")
+			for i, t := range tasksList {
+				if i >= 5 {
+					break
+				}
+				sb.WriteString(fmt.Sprintf("- **%s** (สถานะ: `%s`, ความคืบหน้า: `%v%%`, เป้าหมาย: `%v`)\n", t["name"], t["status"], t["progress"], t["target_name"]))
+			}
+			sb.WriteString("\nคุณสามารถพิมพ์สั่ง `สแกน <IP>` เพื่อเริ่มงานใหม่ หรือสั่ง `หยุดสแกน` ได้ทันทีครับ")
+			streamTokens(sb.String(), emitter)
+			return nil
+		}
+
+		streamTokens(prefix+"ขณะนี้ยังไม่มี Task การสแกนที่กำลังทำงานอยู่ครับ คุณสามารถพิมพ์ระบุ IP หรือ Subnet เช่น `สแกน 192.168.1.100` เพื่อให้ระบบสร้าง Target และเริ่มสแกนทันทีได้เลยครับ", emitter)
+		return nil
+	}
+
+	if strings.Contains(lowerText, "ช่องโหว่") || strings.Contains(lowerText, "vulnerability") || strings.Contains(lowerText, "vuln") {
+		res, _, _ := ExecuteTool(c, roleID, "get_vulnerabilities_summary", `{}`)
+		if m, ok := res.(map[string]interface{}); ok {
+			text := fmt.Sprintf("%s🛡️ **สรุปช่องโหว่ในระบบปัจจุบัน:**\n- 🔴 **Critical:** %v รายการ\n- 🟠 **High:** %v รายการ\n- 🟡 **Medium:** %v รายการ\n- 🔵 **Low:** %v รายการ\n\nรวมทั้งหมด **%v** รายการ ต้องการให้ดึง Fix Script ของรายการใด หรือสั่งสแกนซ้ำแจ้งได้เลยครับ",
+				prefix, m["critical_count"], m["high_count"], m["medium_count"], m["low_count"], m["total"])
+			streamTokens(text, emitter)
+			return nil
+		}
+	}
+
+	if strings.Contains(lowerText, "ค้นหา") || strings.Contains(lowerText, "discovery") || strings.Contains(lowerText, "nmap") {
+		res, _, _ := ExecuteTool(c, roleID, "list_discovered_hosts", `{}`)
+		if hosts, ok := res.([]map[string]interface{}); ok && len(hosts) > 0 {
+			var sb strings.Builder
+			sb.WriteString(prefix)
+			sb.WriteString("🔍 **อุปกรณ์และ IP ที่ตรวจพบในเครือข่ายล่าสุด:**\n\n")
+			for i, h := range hosts {
+				if i >= 6 {
+					break
+				}
+				sb.WriteString(fmt.Sprintf("- IP: `%v` (พอร์ตเปิด: `%v`, รู้จักแล้ว: `%v`)\n", h["ip"], h["open_ports"], h["is_known_target"]))
+			}
+			streamTokens(sb.String(), emitter)
+			return nil
+		}
+	}
+
+	// Default Welcome & Capabilities
+	welcome := fmt.Sprintf("%sสวัสดีครับ! ผมคือ **ARGUS AI Copilot** ผู้ช่วยควบคุมระบบ OpenVAS เต็มรูปแบบ\n\nคุณสามารถพิมพ์สั่งการได้โดยไม่ต้องเปิดแท็บเอง เช่น:\n- *\"ช่วยสแกน IP 192.168.1.50\"* (สร้าง Target และ Task ทันที)\n- *\"เพิ่ม Credential SSH สำหรับ 192.168.1.50\"* (เปิด Zero-Knowledge Card ให้กรอก)\n- *\"ตรวจสอบสถานะการสแกนตอนนี้\"*\n- *\"สรุปภาพรวมช่องโหว่ Critical ในระบบ\"*\n- *\"ค้นหาเครื่องในวงแลนด้วย Nmap\"*", prefix)
+	streamTokens(welcome, emitter)
 	return nil
 }
 
@@ -293,7 +556,7 @@ func streamTokens(fullText string, emitter func(SSEMessage)) {
 			emitter(SSEMessage{Type: EventToken, Content: word})
 			first = false
 		}
-		time.Sleep(20 * time.Millisecond) // smooth typewriter pacing
+		time.Sleep(18 * time.Millisecond) // smooth typewriter pacing
 	}
 
 	if err := scanner.Err(); err != nil {
