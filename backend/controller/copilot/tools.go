@@ -464,6 +464,11 @@ func ExecuteTool(c *gin.Context, roleID uint, toolName string, argsJSON string) 
 			return nil, nil, err
 		}
 
+		// Resolve localhost / 127.0.0.1 to host gateway IP accessible from docker
+		if strings.TrimSpace(args.Hosts) == "localhost" || strings.TrimSpace(args.Hosts) == "127.0.0.1" {
+			args.Hosts = "172.20.0.1"
+		}
+
 		id, err := gmp.CreateTargetFull(gmp.CreateTargetParams{
 			Name:       args.Name,
 			Hosts:      args.Hosts,
@@ -500,6 +505,11 @@ func ExecuteTool(c *gin.Context, roleID uint, toolName string, argsJSON string) 
 		}
 		if args.TargetName == "" {
 			args.TargetName = args.TaskName + "-Target"
+		}
+
+		// Resolve localhost / 127.0.0.1 to host gateway IP accessible from docker
+		if strings.TrimSpace(args.Hosts) == "localhost" || strings.TrimSpace(args.Hosts) == "127.0.0.1" {
+			args.Hosts = "172.20.0.1"
 		}
 
 		// 1. Create Target

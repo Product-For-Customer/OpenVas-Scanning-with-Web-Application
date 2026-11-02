@@ -445,6 +445,12 @@ func (s *SmartLocalAgent) Chat(c *gin.Context, roleID uint, messages []ChatMessa
 	ipRegex := regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?\b`)
 	foundIP := ipRegex.FindString(lastText)
 
+	isLocalhostScan := false
+	if foundIP == "" && (strings.Contains(lowerText, "localhost") || strings.Contains(lowerText, "เครื่องนี้") || strings.Contains(lowerText, "เครื่องผม") || strings.Contains(lowerText, "เครื่องตัวเอง")) {
+		foundIP = "172.20.0.1" // Host gateway accessible from inside Docker
+		isLocalhostScan = true
+	}
+
 	if strings.Contains(lowerText, "credential") || strings.Contains(lowerText, "รหัสผ่าน") || (strings.Contains(lowerText, "ssh") && (strings.Contains(lowerText, "user") || strings.Contains(lowerText, "pass") || strings.Contains(lowerText, "key"))) {
 		targetHost := foundIP
 		if targetHost == "" {
@@ -470,7 +476,11 @@ func (s *SmartLocalAgent) Chat(c *gin.Context, roleID uint, messages []ChatMessa
 		if card != nil {
 			emitter(SSEMessage{Type: EventCard, Card: card})
 		}
-		streamTokens(prefix+fmt.Sprintf("สร้าง Target และเริ่ม Task การสแกนสำหรับเป้าหมาย `%s` เรียบร้อยแล้วครับ! คุณสามารถติดตามสถานะการสแกนผ่านการ์ดด้านล่างนี้ หรือสั่งหยุดสแกนได้ทันทีครับ", foundIP), emitter)
+		if isLocalhostScan {
+			streamTokens(prefix+fmt.Sprintf("สร้าง Target และเริ่ม Task การสแกนสำหรับเครื่องโฮสต์ของคุณ (`%s` - Host Gateway) เรียบร้อยแล้วครับ! คุณสามารถติดตามสถานะการสแกนผ่านการ์ดด้านล่างนี้ หรือสั่งหยุดสแกนได้ทันทีครับ", foundIP), emitter)
+		} else {
+			streamTokens(prefix+fmt.Sprintf("สร้าง Target และเริ่ม Task การสแกนสำหรับเป้าหมาย `%s` เรียบร้อยแล้วครับ! คุณสามารถติดตามสถานะการสแกนผ่านการ์ดด้านล่างนี้ หรือสั่งหยุดสแกนได้ทันทีครับ", foundIP), emitter)
+		}
 		return nil
 	}
 
