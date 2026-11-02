@@ -34,21 +34,21 @@ export const CopilotChat: React.FC<Props> = ({
   return (
     <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth">
       {messages.length === 0 && (
-        <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center px-4">
-          <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 shadow-lg shadow-indigo-500/20">
-            <FiCpu className="text-2xl text-white" />
-            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+        <div className="flex flex-col items-center justify-center h-full min-h-[320px] text-center px-4">
+          <div className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-500/80 to-blue-500/80 shadow-[0_8px_32px_rgba(99,102,241,0.35)] border border-white/25 backdrop-blur-xl">
+            <FiCpu className="text-3xl text-white" />
+            <span className="absolute -top-1 -right-1 flex h-4 w-4">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-slate-900" />
+              <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-slate-900" />
             </span>
           </div>
-          <h3 className="text-sm font-semibold text-slate-100">ARGUS Tactical Copilot</h3>
-          <p className="mt-1 text-xs text-slate-400 max-w-[280px] leading-relaxed">
+          <h3 className="text-base font-bold text-white tracking-wide">ARGUS Tactical Copilot</h3>
+          <p className="mt-1.5 text-xs text-slate-300 max-w-[300px] leading-relaxed">
             สั่งการและควบคุมระบบ OpenVAS, ค้นหาเครื่อง, สแกนเว็บ, และดูช่องโหว่ได้โดยตรงผ่านแชท
           </p>
-          <div className="mt-4 flex items-center gap-1.5 rounded-full bg-slate-900/80 border border-slate-800 px-3 py-1 text-[11px] text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span>Zero-Knowledge Credential Protection Active</span>
+          <div className="mt-4 flex items-center gap-2 rounded-full bg-white/5 border border-white/10 px-3.5 py-1 text-[11px] text-slate-300 backdrop-blur-md shadow-sm">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            <span>Zero-Knowledge Secret Protection Active</span>
           </div>
         </div>
       )}
@@ -60,26 +60,26 @@ export const CopilotChat: React.FC<Props> = ({
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className={`flex items-start gap-2.5 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}
+            className={`flex items-start gap-3 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}
           >
-            {/* Avatar */}
+            {/* Avatar - Glassmorphic Token */}
             <div
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold shadow-md ${
                 msg.role === "user"
-                  ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-blue-500/20"
-                  : "bg-slate-800 text-indigo-400 border border-slate-700/80 shadow-slate-900/40"
+                  ? "bg-gradient-to-tr from-blue-500/80 to-indigo-600/80 text-white border border-white/20 shadow-[0_4px_16px_rgba(37,99,235,0.3)] backdrop-blur-md"
+                  : "bg-white/10 text-indigo-300 border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.3)] backdrop-blur-md"
               }`}
             >
               {msg.role === "user" ? <FiUser className="text-sm" /> : <FiCpu className="text-sm" />}
             </div>
 
-            {/* Bubble */}
+            {/* Bubble - Frosted Glass Container */}
             <div className={`max-w-[88%] ${msg.role === "user" ? "text-right" : "text-left"}`}>
               <div
-                className={`inline-block rounded-2xl px-4 py-3 shadow-sm text-left ${
+                className={`inline-block rounded-2xl px-4 py-3 shadow-md text-left ${
                   msg.role === "user"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-tr-none font-medium text-[13.5px] leading-relaxed shadow-blue-500/10"
-                    : "bg-[#131722]/95 border border-slate-700/70 text-slate-100 rounded-tl-none backdrop-blur-md shadow-xl"
+                    ? "bg-gradient-to-r from-blue-600/85 to-indigo-600/85 text-white rounded-tr-none font-medium text-[13.5px] leading-relaxed border border-white/20 backdrop-blur-xl shadow-[0_4px_24px_rgba(37,99,235,0.25)]"
+                    : "bg-white/[0.06] border border-white/15 text-slate-100 rounded-tl-none backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.35)]"
                 }`}
               >
                 <TypewriterText content={msg.content} isStreaming={msg.isStreaming} />
@@ -110,7 +110,7 @@ export const CopilotChat: React.FC<Props> = ({
                 )}
               </div>
 
-              <div className="mt-1 px-1 text-[10px] text-slate-500 font-mono">
+              <div className="mt-1 px-1 text-[10px] text-slate-400 font-mono">
                 {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </div>
             </div>
@@ -118,19 +118,19 @@ export const CopilotChat: React.FC<Props> = ({
         ))}
       </AnimatePresence>
 
-      {/* Thinking / Tool Calling Indicator */}
+      {/* Thinking / Tool Calling Indicator - Frosted Purple Capsule */}
       {thinkingStatus && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
-          className="flex items-center gap-2.5 rounded-xl border border-indigo-500/20 bg-indigo-950/20 px-3.5 py-2 text-xs text-indigo-300 backdrop-blur-sm"
+          className="flex items-center gap-2.5 rounded-xl border border-indigo-400/30 bg-indigo-950/40 px-4 py-2.5 text-xs text-indigo-200 backdrop-blur-xl shadow-[0_4px_20px_rgba(99,102,241,0.2)]"
         >
           <div className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-500" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-400" />
           </div>
-          <span className="font-mono text-[11px] animate-pulse">{thinkingStatus}</span>
+          <span className="font-medium text-[12px] tracking-wide animate-pulse">{thinkingStatus}</span>
         </motion.div>
       )}
 

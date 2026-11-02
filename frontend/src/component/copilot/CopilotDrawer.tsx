@@ -85,7 +85,6 @@ export const CopilotDrawer: React.FC = () => {
     const abortCtrl = new AbortController();
     abortControllerRef.current = abortCtrl;
 
-    // Send payload formatted for LLM
     const apiPayload = [...messages, userMsg].map((m) => ({
       role: m.role,
       content: m.content,
@@ -157,7 +156,6 @@ export const CopilotDrawer: React.FC = () => {
   };
 
   const handleCredentialSuccess = (cred: { id: string; name: string; login: string }) => {
-    // Continue chat with safe credential reference ID (no secret password included)
     handleSendMessage(
       `[ระบบ: ผู้ใช้บันทึก Credential เรียบร้อยแล้ว - Credential ID: "${cred.id}", Name: "${cred.name}", User: "${cred.login}". ให้ดำเนินการสร้างเป้าหมายหรือเริ่มการสแกนต่อทันที]`
     );
@@ -180,7 +178,7 @@ export const CopilotDrawer: React.FC = () => {
 
   return (
     <>
-      {/* Floating Trigger Button */}
+      {/* Floating Trigger Button - Frosted Glass Orb */}
       {!isOpen && (
         <motion.button
           initial={{ scale: 0, opacity: 0 }}
@@ -188,9 +186,9 @@ export const CopilotDrawer: React.FC = () => {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 px-4 py-3 text-white shadow-2xl shadow-indigo-500/40 hover:shadow-indigo-500/60 border border-indigo-400/30 backdrop-blur-md transition group"
+          className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-indigo-600/70 hover:bg-indigo-600/90 backdrop-blur-xl px-4 py-3 text-white shadow-[0_8px_32px_rgba(99,102,241,0.35)] hover:shadow-[0_8px_32px_rgba(99,102,241,0.55)] border border-white/25 transition group"
         >
-          <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/10">
+          <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
             <FiCpu className="text-sm group-hover:rotate-12 transition-transform duration-300" />
             <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -198,23 +196,23 @@ export const CopilotDrawer: React.FC = () => {
             </span>
           </div>
           <span className="text-xs font-semibold tracking-wide">AI Copilot</span>
-          <span className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[10px] text-indigo-200 border border-white/10 hidden sm:inline-block">
+          <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-indigo-100 border border-white/15 hidden sm:inline-block">
             Ctrl+Space
           </span>
         </motion.button>
       )}
 
-      {/* Slide-in Copilot Drawer */}
+      {/* Slide-in Copilot Drawer - Premium Glassmorphic Sheet */}
       <AnimatePresence>
         {isOpen && (
           <>
-            {/* Backdrop for mobile */}
+            {/* Backdrop overlay */}
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.4 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-40 bg-black/60 sm:hidden"
+              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-all sm:hidden"
             />
 
             <motion.div
@@ -222,28 +220,35 @@ export const CopilotDrawer: React.FC = () => {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: "100%", opacity: 0 }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
-              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur-xl transition-[width] duration-300 font-sans ${
+              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-white/15 bg-slate-950/80 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-[width] duration-300 font-sans overflow-hidden ${
                 isExpanded ? "w-full md:w-[720px]" : "w-full sm:w-[480px]"
               }`}
             >
-              {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-3.5">
+              {/* Diffused Glow Elements (Behind Glass) */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden -z-10">
+                <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl" />
+                <div className="absolute top-1/2 -left-20 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+                <div className="absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-violet-600/15 blur-3xl" />
+              </div>
+
+              {/* Glassmorphic Header */}
+              <div className="flex items-center justify-between border-b border-white/10 bg-white/5 backdrop-blur-xl px-4 py-3.5 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white shadow-md shadow-indigo-500/20">
+                  <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-500/80 to-blue-500/80 text-white shadow-[0_4px_16px_rgba(99,102,241,0.3)] border border-white/20 backdrop-blur-md">
                     <FiCpu className="text-base" />
                     <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
                     </span>
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
                       <h2 className="text-sm font-bold text-white tracking-wide">ARGUS AI Copilot</h2>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur-sm">
                         <FiShield className="text-[10px]" /> Zero-Knowledge
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 font-normal">Autonomous Security Operations Assistant</p>
+                    <p className="text-[11px] text-slate-300/80 font-normal">Autonomous Security Operations</p>
                   </div>
                 </div>
 
@@ -251,7 +256,7 @@ export const CopilotDrawer: React.FC = () => {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="hidden sm:flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+                    className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/10 transition"
                     title={isExpanded ? "ย่อหน้าต่าง" : "ขยายหน้าต่าง"}
                   >
                     {isExpanded ? <FiMinimize2 className="text-xs" /> : <FiMaximize2 className="text-xs" />}
@@ -259,7 +264,7 @@ export const CopilotDrawer: React.FC = () => {
 
                   <button
                     onClick={handleClearHistory}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-red-400 transition"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-red-400 border border-transparent hover:border-white/10 transition"
                     title="ล้างประวัติการแชท"
                   >
                     <FiTrash2 className="text-xs" />
@@ -267,7 +272,7 @@ export const CopilotDrawer: React.FC = () => {
 
                   <button
                     onClick={() => setIsOpen(false)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/10 transition"
                     title="ปิด Copilot (Esc)"
                   >
                     <FiX className="text-sm" />
@@ -285,7 +290,7 @@ export const CopilotDrawer: React.FC = () => {
                 onCancelAction={handleCancelAction}
               />
 
-              {/* Chat Input */}
+              {/* Glassmorphic Chat Input */}
               <CopilotInput
                 onSendMessage={handleSendMessage}
                 onStopStreaming={handleStopStreaming}

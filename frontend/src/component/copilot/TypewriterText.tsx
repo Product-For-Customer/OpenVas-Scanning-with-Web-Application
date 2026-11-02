@@ -26,10 +26,10 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
           elements.push(
             <div
               key={`code-${idx}`}
-              className="my-3 overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950 p-3.5 font-mono text-[12px] text-emerald-400 shadow-inner"
+              className="my-3 overflow-x-auto rounded-2xl border border-white/15 bg-black/60 p-4 font-mono text-[12px] text-emerald-300 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] backdrop-blur-md"
             >
               {codeBlockLang && (
-                <div className="mb-1.5 text-[11px] uppercase font-bold tracking-wider text-slate-400">
+                <div className="mb-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider text-slate-300 border border-white/10">
                   {codeBlockLang}
                 </div>
               )}
@@ -85,7 +85,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         elements.push(
           <div
             key={idx}
-            className="my-2 rounded-xl border border-amber-500/30 bg-amber-950/20 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber-200"
+            className="my-2.5 rounded-2xl border border-amber-400/30 bg-amber-950/25 px-4 py-3 text-[12.5px] leading-relaxed text-amber-200 shadow-[0_4px_20px_rgba(245,158,11,0.12)] backdrop-blur-md"
           >
             {renderInlineMarkdown(line)}
           </div>
@@ -105,7 +105,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       elements.push(
         <div
           key="code-unfinished"
-          className="my-3 overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950 p-3.5 font-mono text-[12px] text-emerald-400"
+          className="my-3 overflow-x-auto rounded-2xl border border-white/15 bg-black/60 p-4 font-mono text-[12px] text-emerald-300 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] backdrop-blur-md"
         >
           <pre className="whitespace-pre-wrap leading-relaxed">{codeBlockLines.join("\n")}</pre>
         </div>
@@ -129,7 +129,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         return (
           <code
             key={i}
-            className="rounded-md bg-slate-800/90 px-1.5 py-0.5 text-[12px] font-mono text-indigo-300 border border-slate-700/60 font-medium"
+            className="rounded-md bg-white/10 px-1.5 py-0.5 text-[12px] font-mono text-indigo-200 border border-white/15 font-medium backdrop-blur-sm"
           >
             {part.slice(1, -1)}
           </code>
