@@ -16,11 +16,9 @@ import {
 const STORAGE_KEY = "argus_copilot_history";
 
 export const CopilotDrawer: React.FC = () => {
-  const { activeMenu, setActiveMenu, themeSettings, setThemeSettings, screenSize } = useStateContext();
+  const { themeSettings, setThemeSettings } = useStateContext();
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const wasActiveMenuBeforeCopilotRef = useRef<boolean>(false);
-  const prevActiveMenuRef = useRef<boolean>(activeMenu);
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     try {
       const saved = sessionStorage.getItem(STORAGE_KEY);
@@ -33,10 +31,10 @@ export const CopilotDrawer: React.FC = () => {
   const [quickPrompts, setQuickPrompts] = useState<QuickPrompt[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Sync: When Copilot opens, hide/close other sidebars and drawers
+  // Sync: When Copilot opens, close other right-side drawers and panels (Remediation, ThemeSettings)
   useEffect(() => {
     if (isOpen) {
-      // 1. Notify any other drawers (e.g. Remediation detail drawer) to close
+      // 1. Notify right-side drawers (e.g. Remediation detail drawer) to close
       window.dispatchEvent(new CustomEvent("argus:copilot-opened"));
 
       // Also trigger any open Ant Design drawer close button as fail-safe
@@ -45,27 +43,14 @@ export const CopilotDrawer: React.FC = () => {
         antdCloseBtn.click();
       }
 
-      // 2. Close appearance / theme settings panel if open
+      // 2. Close appearance / theme settings right-panel if open
       if (themeSettings) {
         setThemeSettings(false);
       }
-
-      // 3. Hide / collapse left navigation sidebar if it was expanded
-      if (activeMenu) {
-        wasActiveMenuBeforeCopilotRef.current = true;
-        setActiveMenu(false);
-      }
-    } else {
-      // When Copilot closes, restore left sidebar if it was expanded on desktop
-      const isDesktop = typeof screenSize === "number" ? screenSize > 900 : true;
-      if (wasActiveMenuBeforeCopilotRef.current && isDesktop) {
-        setActiveMenu(true);
-      }
-      wasActiveMenuBeforeCopilotRef.current = false;
     }
-  }, [isOpen, screenSize, setActiveMenu, setThemeSettings]);
+  }, [isOpen, setThemeSettings, themeSettings]);
 
-  // Sync: When any other drawer / sidebar is opened, close Copilot
+  // Sync: When any other right drawer / panel is opened, close Copilot
   useEffect(() => {
     const handleOtherDrawerOpened = () => {
       setIsOpen(false);
@@ -73,15 +58,6 @@ export const CopilotDrawer: React.FC = () => {
     window.addEventListener("argus:drawer-opened", handleOtherDrawerOpened);
     return () => window.removeEventListener("argus:drawer-opened", handleOtherDrawerOpened);
   }, []);
-
-  // Sync: If the user explicitly opens / expands the left sidebar while Copilot is open, close Copilot
-  useEffect(() => {
-    if (!prevActiveMenuRef.current && activeMenu && isOpen) {
-      wasActiveMenuBeforeCopilotRef.current = false;
-      setIsOpen(false);
-    }
-    prevActiveMenuRef.current = activeMenu;
-  }, [activeMenu, isOpen]);
 
   // Sync: Watch for any Ant Design Drawer or external side sheet opening in DOM
   useEffect(() => {
