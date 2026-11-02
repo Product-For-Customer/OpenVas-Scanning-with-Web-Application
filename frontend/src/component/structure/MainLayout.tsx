@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import { useStateContext } from "../../contexts/ProviderContext";
 import { Navbar, Sidebar, ThemeSettings } from "./path";
 import MaintenanceCountdown from "./MaintenanceCountdown";
+import { CopilotDrawer } from "../copilot/CopilotDrawer";
 import "./main.css";
 
 const SIDEBAR_EXPANDED_WIDTH  = 272;
@@ -76,6 +77,7 @@ const MainLayout: React.FC = () => {
         </div>
       </div>
       <MaintenanceCountdown />
+      <CopilotDrawer />
     </div>
   );
 };

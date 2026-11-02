@@ -19,7 +19,9 @@ var selfServiceOpenPaths = map[string]bool{
 	"/auth/totp/init":      true, // start own TOTP setup
 	"/auth/totp/verify":    true, // confirm own TOTP setup
 	"/auth/totp":           true, // disable own TOTP (DELETE)
-	"/email-phone-numbers": true, // any authenticated user's own Account page needs this for its duplicate email/phone check
+	"/email-phone-numbers":  true, // any authenticated user's own Account page needs this for its duplicate email/phone check
+	"/copilot/chat":          true, // AI Copilot chat streaming
+	"/copilot/quick-prompts": true, // AI Copilot quick suggestions
 }
 
 // selfServiceOwnIDPaths — write endpoints any role may call ONLY when the

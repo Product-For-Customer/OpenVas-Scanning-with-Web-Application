@@ -11,6 +11,7 @@ import (
 	"github.com/Tawunchai/openvas/controller/auth"
 	"github.com/Tawunchai/openvas/controller/automation"
 	"github.com/Tawunchai/openvas/controller/compliance"
+	"github.com/Tawunchai/openvas/controller/copilot"
 	"github.com/Tawunchai/openvas/controller/diagram"
 	"github.com/Tawunchai/openvas/controller/discovery"
 	"github.com/Tawunchai/openvas/controller/passwordpolicy"
@@ -412,6 +413,10 @@ func main() {
 		// ===== Audit Log (admin + auditor, checked inside handler) =====
 		authorized.GET("/audit-logs", auditlog.ListAuditLogs)
 		authorized.POST("/audit-logs/cleanup", auditlog.TriggerAuditLogCleanup)
+
+		// ===== AI Copilot (Tactical Chat & Autonomous Operations) =====
+		authorized.POST("/copilot/chat", copilot.ChatHandler)
+		authorized.GET("/copilot/quick-prompts", copilot.QuickPromptsHandler)
 
 	}
 
