@@ -82,7 +82,41 @@ export const CopilotChat: React.FC<Props> = ({
                     : "bg-white/[0.06] border border-white/15 text-slate-100 rounded-tl-none backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.35)]"
                 }`}
               >
-                <TypewriterText content={msg.content} isStreaming={msg.isStreaming} />
+                {/* Content: Bouncing Dots when waiting/thinking, or TypewriterText when streaming */}
+                {msg.role === "assistant" && msg.isStreaming && !msg.content.trim() ? (
+                  <div className="flex items-center gap-3 py-1.5 px-1 min-w-[200px]">
+                    <div className="flex items-center gap-1.5">
+                      {[0, 1, 2].map((i) => (
+                        <motion.span
+                          key={i}
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            i === 0
+                              ? "bg-indigo-400 shadow-[0_0_10px_rgba(129,140,248,0.9)]"
+                              : i === 1
+                              ? "bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.9)]"
+                              : "bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)]"
+                          }`}
+                          animate={{
+                            y: ["0px", "-7px", "0px"],
+                            opacity: [0.35, 1, 0.35],
+                            scale: [0.85, 1.2, 0.85],
+                          }}
+                          transition={{
+                            duration: 0.9,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                            delay: i * 0.18,
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-xs font-medium text-indigo-200/90 tracking-wide animate-pulse">
+                      {thinkingStatus || "กำลังประมวลผล..."}
+                    </span>
+                  </div>
+                ) : (
+                  <TypewriterText content={msg.content} isStreaming={msg.isStreaming} />
+                )}
 
                 {/* Render Attached Action Card */}
                 {msg.card && (
@@ -118,17 +152,23 @@ export const CopilotChat: React.FC<Props> = ({
         ))}
       </AnimatePresence>
 
-      {/* Thinking / Tool Calling Indicator - Frosted Purple Capsule */}
-      {thinkingStatus && (
+      {/* Tool Calling / Secondary Activity Indicator (Shown when message content has already started streaming) */}
+      {thinkingStatus && messages.some((m) => m.isStreaming && m.content.trim().length > 0) && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
-          className="flex items-center gap-2.5 rounded-xl border border-indigo-400/30 bg-indigo-950/40 px-4 py-2.5 text-xs text-indigo-200 backdrop-blur-xl shadow-[0_4px_20px_rgba(99,102,241,0.2)]"
+          className="flex items-center gap-2.5 rounded-xl border border-indigo-400/30 bg-indigo-950/40 px-4 py-2 text-xs text-indigo-200 backdrop-blur-xl shadow-[0_4px_20px_rgba(99,102,241,0.2)]"
         >
-          <div className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-400" />
+          <div className="flex items-center gap-1">
+            {[0, 1, 2].map((i) => (
+              <motion.span
+                key={i}
+                className="h-1.5 w-1.5 rounded-full bg-indigo-400"
+                animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.2, 0.8] }}
+                transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
+              />
+            ))}
           </div>
           <span className="font-medium text-[12px] tracking-wide animate-pulse">{thinkingStatus}</span>
         </motion.div>
