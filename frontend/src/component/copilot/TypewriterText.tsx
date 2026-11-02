@@ -6,7 +6,7 @@ interface Props {
 }
 
 export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
-  // Simple clean markdown parser for Chat
+  // Enhanced markdown parser with spacious typography for Thai & English
   const renderFormattedText = (text: string) => {
     const lines = text.split("\n");
     let inCodeBlock = false;
@@ -26,14 +26,14 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
           elements.push(
             <div
               key={`code-${idx}`}
-              className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-emerald-400"
+              className="my-3 overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950 p-3.5 font-mono text-[12px] text-emerald-400 shadow-inner"
             >
               {codeBlockLang && (
-                <div className="mb-1 text-[10px] uppercase font-semibold text-slate-500">
+                <div className="mb-1.5 text-[11px] uppercase font-bold tracking-wider text-slate-400">
                   {codeBlockLang}
                 </div>
               )}
-              <pre className="whitespace-pre-wrap">{codeBlockLines.join("\n")}</pre>
+              <pre className="whitespace-pre-wrap leading-relaxed">{codeBlockLines.join("\n")}</pre>
             </div>
           );
         }
@@ -48,7 +48,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       // Headings
       if (line.startsWith("### ")) {
         elements.push(
-          <h4 key={idx} className="mt-2 mb-1 text-xs font-bold text-slate-100">
+          <h4 key={idx} className="mt-3 mb-1.5 text-sm font-bold text-white tracking-wide">
             {line.replace("### ", "")}
           </h4>
         );
@@ -56,7 +56,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       }
       if (line.startsWith("## ")) {
         elements.push(
-          <h3 key={idx} className="mt-2.5 mb-1 text-sm font-bold text-indigo-300">
+          <h3 key={idx} className="mt-3.5 mb-2 text-base font-bold text-indigo-300 tracking-wide">
             {line.replace("## ", "")}
           </h3>
         );
@@ -67,22 +67,35 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
         const bulletText = line.trim().replace(/^[-*]\s+/, "");
         elements.push(
-          <li key={idx} className="ml-4 list-disc text-slate-200 my-0.5 leading-relaxed">
+          <li key={idx} className="ml-5 list-disc text-slate-100 my-1 leading-relaxed pl-0.5">
             {renderInlineMarkdown(bulletText)}
           </li>
         );
         return;
       }
 
-      // Empty line
+      // Empty line / paragraph break
       if (!line.trim()) {
-        elements.push(<div key={idx} className="h-1.5" />);
+        elements.push(<div key={idx} className="h-2" />);
+        return;
+      }
+
+      // Warning / Note callout in text
+      if (line.includes("⚠️ หมายเหตุ:") || line.includes("⚠️")) {
+        elements.push(
+          <div
+            key={idx}
+            className="my-2 rounded-xl border border-amber-500/30 bg-amber-950/20 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-amber-200"
+          >
+            {renderInlineMarkdown(line)}
+          </div>
+        );
         return;
       }
 
       // Normal paragraph
       elements.push(
-        <p key={idx} className="text-slate-200 leading-relaxed my-0.5">
+        <p key={idx} className="text-slate-100 leading-relaxed my-1 font-normal tracking-[0.01em]">
           {renderInlineMarkdown(line)}
         </p>
       );
@@ -92,9 +105,9 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       elements.push(
         <div
           key="code-unfinished"
-          className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-emerald-400"
+          className="my-3 overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950 p-3.5 font-mono text-[12px] text-emerald-400"
         >
-          <pre className="whitespace-pre-wrap">{codeBlockLines.join("\n")}</pre>
+          <pre className="whitespace-pre-wrap leading-relaxed">{codeBlockLines.join("\n")}</pre>
         </div>
       );
     }
@@ -103,12 +116,11 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
   };
 
   const renderInlineMarkdown = (text: string): React.ReactNode => {
-    // Parse bold **text** and inline code `code`
     const parts = text.split(/(\*\*.*?\*\*|`.*?`)/g);
     return parts.map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) {
         return (
-          <strong key={i} className="font-semibold text-slate-100">
+          <strong key={i} className="font-semibold text-white tracking-wide">
             {part.slice(2, -2)}
           </strong>
         );
@@ -117,7 +129,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         return (
           <code
             key={i}
-            className="rounded bg-slate-800/80 px-1 py-0.5 text-[11px] font-mono text-indigo-300 border border-slate-700/50"
+            className="rounded-md bg-slate-800/90 px-1.5 py-0.5 text-[12px] font-mono text-indigo-300 border border-slate-700/60 font-medium"
           >
             {part.slice(1, -1)}
           </code>
@@ -128,10 +140,10 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
   };
 
   return (
-    <div className="text-xs text-slate-200 selection:bg-indigo-500/30">
+    <div className="text-[13.5px] text-slate-100 selection:bg-indigo-500/40 selection:text-white leading-[1.7]">
       {renderFormattedText(content)}
       {isStreaming && (
-        <span className="inline-block h-3.5 w-1.5 ml-0.5 align-middle bg-indigo-400 animate-pulse rounded-sm" />
+        <span className="inline-block h-4 w-2 ml-1 align-middle bg-indigo-400 animate-pulse rounded-sm" />
       )}
     </div>
   );

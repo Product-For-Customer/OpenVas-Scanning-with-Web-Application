@@ -222,15 +222,15 @@ export const CopilotDrawer: React.FC = () => {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: "100%", opacity: 0 }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
-              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur-xl transition-[width] duration-300 ${
-                isExpanded ? "w-full md:w-[680px]" : "w-full sm:w-[460px]"
+              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur-xl transition-[width] duration-300 font-sans ${
+                isExpanded ? "w-full md:w-[720px]" : "w-full sm:w-[480px]"
               }`}
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-4 py-3">
+              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white shadow-md shadow-indigo-500/20">
-                    <FiCpu className="text-sm" />
+                  <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white shadow-md shadow-indigo-500/20">
+                    <FiCpu className="text-base" />
                     <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
@@ -238,12 +238,12 @@ export const CopilotDrawer: React.FC = () => {
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <h2 className="text-xs font-bold text-slate-100">ARGUS AI Copilot</h2>
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 text-[9px] font-medium text-emerald-400">
-                        <FiShield className="text-[9px]" /> Safe
+                      <h2 className="text-sm font-bold text-white tracking-wide">ARGUS AI Copilot</h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                        <FiShield className="text-[10px]" /> Zero-Knowledge
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-400">Autonomous Security Operations</p>
+                    <p className="text-[11px] text-slate-400 font-normal">Autonomous Security Operations Assistant</p>
                   </div>
                 </div>
 

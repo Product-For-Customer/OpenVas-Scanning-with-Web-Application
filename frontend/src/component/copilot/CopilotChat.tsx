@@ -64,29 +64,29 @@ export const CopilotChat: React.FC<Props> = ({
           >
             {/* Avatar */}
             <div
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold shadow-md ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold shadow-md ${
                 msg.role === "user"
-                  ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white"
-                  : "bg-slate-800 text-indigo-400 border border-slate-700/60"
+                  ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-blue-500/20"
+                  : "bg-slate-800 text-indigo-400 border border-slate-700/80 shadow-slate-900/40"
               }`}
             >
-              {msg.role === "user" ? <FiUser className="text-xs" /> : <FiCpu className="text-xs" />}
+              {msg.role === "user" ? <FiUser className="text-sm" /> : <FiCpu className="text-sm" />}
             </div>
 
             {/* Bubble */}
-            <div className={`max-w-[85%] ${msg.role === "user" ? "text-right" : "text-left"}`}>
+            <div className={`max-w-[88%] ${msg.role === "user" ? "text-right" : "text-left"}`}>
               <div
-                className={`inline-block rounded-2xl px-3.5 py-2.5 shadow-sm text-left ${
+                className={`inline-block rounded-2xl px-4 py-3 shadow-sm text-left ${
                   msg.role === "user"
-                    ? "bg-blue-600 text-white rounded-tr-none font-sans"
-                    : "bg-slate-900/90 border border-slate-800 text-slate-200 rounded-tl-none backdrop-blur-sm"
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-tr-none font-medium text-[13.5px] leading-relaxed shadow-blue-500/10"
+                    : "bg-[#131722]/95 border border-slate-700/70 text-slate-100 rounded-tl-none backdrop-blur-md shadow-xl"
                 }`}
               >
                 <TypewriterText content={msg.content} isStreaming={msg.isStreaming} />
 
                 {/* Render Attached Action Card */}
                 {msg.card && (
-                  <div className="mt-2 text-left">
+                  <div className="mt-3 text-left">
                     {msg.card.type === "credential_input" && (
                       <CredentialInputCard
                         data={msg.card.data}
