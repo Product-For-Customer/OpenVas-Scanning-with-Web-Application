@@ -182,6 +182,8 @@ const RemediationPage: React.FC = () => {
   };
 
   const openDrawer = async (id: number) => {
+    // Notify Copilot or any other drawer to close before opening
+    window.dispatchEvent(new CustomEvent("argus:drawer-opened", { detail: "remediation" }));
     setOpenId(id);
     setDetailLoading(true);
     setDetail(null);
@@ -194,6 +196,15 @@ const RemediationPage: React.FC = () => {
     setPlanLoading(false);
   };
   const closeDrawer = () => { setOpenId(null); setDetail(null); setPlan(null); };
+
+  // Listen for Copilot opening -> close this drawer
+  useEffect(() => {
+    const handleCopilotOpened = () => {
+      closeDrawer();
+    };
+    window.addEventListener("argus:copilot-opened", handleCopilotOpened);
+    return () => window.removeEventListener("argus:copilot-opened", handleCopilotOpened);
+  }, []);
 
   const refreshDetail = async (id: number) => { setDetail(await GetRemediation(id)); void fetchAll(); };
 

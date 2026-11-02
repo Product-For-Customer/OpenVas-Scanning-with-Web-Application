@@ -84,10 +84,20 @@ const ThemeSettings: React.FC = () => {
   const [hoveredSwatch, setHoveredSwatch] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Animate in
+  // Animate in and notify other drawers
   useEffect(() => {
+    window.dispatchEvent(new CustomEvent("argus:drawer-opened", { detail: "themeSettings" }));
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
+  }, []);
+
+  // Listen for Copilot opening -> close ThemeSettings
+  useEffect(() => {
+    const handleCopilotOpened = () => {
+      handleClose();
+    };
+    window.addEventListener("argus:copilot-opened", handleCopilotOpened);
+    return () => window.removeEventListener("argus:copilot-opened", handleCopilotOpened);
   }, []);
 
   // Sync draft
