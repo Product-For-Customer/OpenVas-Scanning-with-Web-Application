@@ -14,14 +14,19 @@ import (
 // account only (resolved from the JWT inside the handler, no :id param to
 // spoof), so no category/ownership check is needed.
 var selfServiceOpenPaths = map[string]bool{
-	"/auth/me":             true, // session bootstrap — every authenticated user needs this
-	"/auth/totp/status":    true, // read own TOTP status
-	"/auth/totp/init":      true, // start own TOTP setup
-	"/auth/totp/verify":    true, // confirm own TOTP setup
-	"/auth/totp":           true, // disable own TOTP (DELETE)
-	"/email-phone-numbers":  true, // any authenticated user's own Account page needs this for its duplicate email/phone check
-	"/copilot/chat":          true, // AI Copilot chat streaming
-	"/copilot/quick-prompts": true, // AI Copilot quick suggestions
+	"/auth/me":                 true, // session bootstrap — every authenticated user needs this
+	"/auth/totp/status":        true, // read own TOTP status
+	"/auth/totp/init":          true, // start own TOTP setup
+	"/auth/totp/verify":        true, // confirm own TOTP setup
+	"/auth/totp":               true, // disable own TOTP (DELETE)
+	"/email-phone-numbers":     true, // any authenticated user's own Account page needs this for its duplicate email/phone check
+	"/copilot/chat":                  true, // AI Copilot chat streaming
+	"/copilot/quick-prompts":         true, // AI Copilot quick suggestions
+	"/copilot/actions/confirm":       true, // handler rechecks the pending action's category permission
+	"/copilot/actions/cancel":        true, // action is bound to the current user and is one-time
+	"/copilot/sessions":              true, // AI Copilot sessions list / create (user-scoped)
+	"/copilot/sessions/:id/messages": true, // AI Copilot session message history (user-scoped)
+	"/copilot/sessions/:id":          true, // AI Copilot rename / delete session (user-scoped)
 }
 
 // selfServiceOwnIDPaths — write endpoints any role may call ONLY when the

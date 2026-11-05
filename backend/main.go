@@ -14,12 +14,13 @@ import (
 	"github.com/Tawunchai/openvas/controller/copilot"
 	"github.com/Tawunchai/openvas/controller/diagram"
 	"github.com/Tawunchai/openvas/controller/discovery"
-	"github.com/Tawunchai/openvas/controller/passwordpolicy"
+	"github.com/Tawunchai/openvas/controller/feedschedule"
 	"github.com/Tawunchai/openvas/controller/gmp"
 	"github.com/Tawunchai/openvas/controller/host"
 	"github.com/Tawunchai/openvas/controller/line"
 	"github.com/Tawunchai/openvas/controller/location"
 	"github.com/Tawunchai/openvas/controller/otp"
+	"github.com/Tawunchai/openvas/controller/passwordpolicy"
 	"github.com/Tawunchai/openvas/controller/remediation"
 	"github.com/Tawunchai/openvas/controller/report"
 	"github.com/Tawunchai/openvas/controller/risk"
@@ -28,7 +29,6 @@ import (
 	"github.com/Tawunchai/openvas/controller/setting"
 	"github.com/Tawunchai/openvas/controller/threat"
 	totpctrl "github.com/Tawunchai/openvas/controller/totp"
-	"github.com/Tawunchai/openvas/controller/feedschedule"
 	"github.com/Tawunchai/openvas/controller/user"
 	"github.com/Tawunchai/openvas/controller/vulnerability"
 	"github.com/Tawunchai/openvas/controller/webscan"
@@ -45,23 +45,23 @@ func main() {
 	gmp.RequireGVMCredentials() // logs a warning (does not block startup) if still using gvmd's default admin/admin credentials
 	webscan.RequireZAPAPIKey()  // logs a warning (does not block startup) if the ZAP scanner API key is unset
 
-	config.ConnectDB()     // เชื่อมต่อฐานข้อมูล
-	config.SetupDatabase() // สร้างตารางและข้อมูลเริ่มต้น
-	config.SeedDatabase()  // เติมข้อมูลเริ่มต้นเพิ่มเติม
+	config.ConnectDB()          // เชื่อมต่อฐานข้อมูล
+	config.SetupDatabase()      // สร้างตารางและข้อมูลเริ่มต้น
+	config.SeedDatabase()       // เติมข้อมูลเริ่มต้นเพิ่มเติม
 	setting.InitTimezoneCache() // โหลด timezone จาก DB เข้า memory cache
 
 	go line.StartLineStatusListener()
 	go line.StartHistoryNotifyAutoCleanup()
 	go auditlog.StartAuditLogAutoCleanup()
 	go automation.StartDailyFeedUpdateScheduler()
-	go threat.StartKEVSyncScheduler() // เริ่ม scheduler ซิงค์ CISA KEV catalog ทุกวัน
+	go threat.StartKEVSyncScheduler()      // เริ่ม scheduler ซิงค์ CISA KEV catalog ทุกวัน
 	go threat.StartExploitIntelScheduler() // เริ่ม scheduler ซิงค์ Exploit-DB/Metasploit intel ทุกวัน
 	go risk.StartEPSSSyncScheduler()
 	go remediation.StartRemediationSyncScheduler() // เริ่ม closed-loop remediation sync (auto-open/verify/reopen)
-	go schedule.StartAutoScanScheduler()       // เริ่ม auto scan scheduler ตรวจทุก 1 นาที
-	go feedschedule.StartFeedUpdateScheduler() // เริ่ม feed update scheduler ที่ config ได้
-	go report.StartReportCleanupScheduler()    // ลบไฟล์ PDF ที่ generate ไว้ชั่วคราวเมื่อเก่าเกินไป
-	go report.StartReportDigestScheduler()     // ส่งรายงานสรุปอัตโนมัติ (email/LINE) ตามเวลาที่ตั้งไว้
+	go schedule.StartAutoScanScheduler()           // เริ่ม auto scan scheduler ตรวจทุก 1 นาที
+	go feedschedule.StartFeedUpdateScheduler()     // เริ่ม feed update scheduler ที่ config ได้
+	go report.StartReportCleanupScheduler()        // ลบไฟล์ PDF ที่ generate ไว้ชั่วคราวเมื่อเก่าเกินไป
+	go report.StartReportDigestScheduler()         // ส่งรายงานสรุปอัตโนมัติ (email/LINE) ตามเวลาที่ตั้งไว้
 	middlewares.StartRateLimitCleanup()
 	services.StartOTPLockoutCleanup()
 	services.StartAccountLockoutCleanup()
@@ -109,7 +109,7 @@ func main() {
 	// cutting transfer time for every GET. The gzip handler only kicks in when
 	// the client sends Accept-Encoding: gzip and skips already-compressed types.
 	// Exclude the PDF download route so streamed binaries aren't buffered/re-encoded.
-	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/download-pdf"})))
+	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/download-pdf", "/report/line-download/"})))
 	r.Use(middlewares.LimitRequestBody())
 	r.Use(middlewares.RateLimiter())
 
@@ -118,22 +118,22 @@ func main() {
 	})
 
 	// ==== Public Auth Routes ====
-	r.POST("/auth/login", auth.Login) // ใช้สำหรับเข้าสู่ระบบด้วย email และ password
-	r.POST("/send-otp-signup", auth.SendOTPForSignUp) // ใช้สำหรับส่ง OTP เมื่อผู้ใช้ต้องการสมัครสมาชิกใหม่
-	r.POST("/verify-otp-signup", auth.VerifyOTPSignUp) // ใช้สำหรับตรวจสอบ OTP และสร้างบัญชีผู้ใช้ใหม่เมื่อสมัครสมาชิก
-	r.POST("/check-user-email", auth.CheckUserEmail) // ใช้สำหรับตรวจสอบว่ามีผู้ใช้ที่ลงทะเบียนด้วยอีเมลนี้แล้วหรือไม่ (สำหรับการต้องการเปลี่ยนรหัสผ่าน)
-	r.POST("/send-otp", otp.SendOTP) // ใช้สำหรับส่ง OTP เมื่อผู้ใช้ต้องการเปลี่ยนรหัสผ่าน
-	r.POST("/verify-otp-password", otp.VerifyOTPAddUpdatePassword) // ใช้สำหรับตรวจสอบ OTP และอัปเดตรหัสผ่านใหม่เมื่อผู้ใช้ต้องการเปลี่ยนรหัสผ่าน
-	r.POST("/auth/logout", auth.Logout) // ใช้สำหรับออกจากระบบโดยการลบคุกกี้ auth_token
-	r.POST("/auth/totp/verify-login",       auth.VerifyTOTPLoginHandler)      // PUBLIC: TOTP verify after password login
-	r.POST("/auth/verify-email-otp",         auth.VerifyEmailLoginOTPHandler)  // PUBLIC: email OTP verify after password login
-	r.GET("/auth/service-settings",          auth.GetServiceSettingsHandler)   // PUBLIC: OTP service flags for auth page
-	r.POST("/auth/direct-signup",            auth.DirectSignUpHandler)         // PUBLIC: register without OTP
-	r.POST("/auth/direct-reset-password",    auth.DirectResetPasswordHandler)  // PUBLIC: reset password without OTP
-	r.GET("/settings",                       setting.GetSettings)              // PUBLIC: app settings (timezone, etc.)
-	r.GET("/maintenance/status",             setting.GetMaintenanceStatus)     // PUBLIC: polled for the auto-logout countdown modal
-	r.GET("/password-policy",                passwordpolicy.GetPolicy)         // PUBLIC: rules shown live on Register/Reset Password forms
-	r.POST("/check-email-available", user.CheckEmailAvailable) // PUBLIC: returns {available:bool} for ONE email at a time — replaces the old bulk /existing-emails dump; used by Register's pre-session duplicate-email check
+	r.POST("/auth/login", auth.Login)                                      // ใช้สำหรับเข้าสู่ระบบด้วย email และ password
+	r.POST("/send-otp-signup", auth.SendOTPForSignUp)                      // ใช้สำหรับส่ง OTP เมื่อผู้ใช้ต้องการสมัครสมาชิกใหม่
+	r.POST("/verify-otp-signup", auth.VerifyOTPSignUp)                     // ใช้สำหรับตรวจสอบ OTP และสร้างบัญชีผู้ใช้ใหม่เมื่อสมัครสมาชิก
+	r.POST("/check-user-email", auth.CheckUserEmail)                       // ใช้สำหรับตรวจสอบว่ามีผู้ใช้ที่ลงทะเบียนด้วยอีเมลนี้แล้วหรือไม่ (สำหรับการต้องการเปลี่ยนรหัสผ่าน)
+	r.POST("/send-otp", otp.SendOTP)                                       // ใช้สำหรับส่ง OTP เมื่อผู้ใช้ต้องการเปลี่ยนรหัสผ่าน
+	r.POST("/verify-otp-password", otp.VerifyOTPAddUpdatePassword)         // ใช้สำหรับตรวจสอบ OTP และอัปเดตรหัสผ่านใหม่เมื่อผู้ใช้ต้องการเปลี่ยนรหัสผ่าน
+	r.POST("/auth/logout", auth.Logout)                                    // ใช้สำหรับออกจากระบบโดยการลบคุกกี้ auth_token
+	r.POST("/auth/totp/verify-login", auth.VerifyTOTPLoginHandler)         // PUBLIC: TOTP verify after password login
+	r.POST("/auth/verify-email-otp", auth.VerifyEmailLoginOTPHandler)      // PUBLIC: email OTP verify after password login
+	r.GET("/auth/service-settings", auth.GetServiceSettingsHandler)        // PUBLIC: OTP service flags for auth page
+	r.POST("/auth/direct-signup", auth.DirectSignUpHandler)                // PUBLIC: register without OTP
+	r.POST("/auth/direct-reset-password", auth.DirectResetPasswordHandler) // PUBLIC: reset password without OTP
+	r.GET("/settings", setting.GetSettings)                                // PUBLIC: app settings (timezone, etc.)
+	r.GET("/maintenance/status", setting.GetMaintenanceStatus)             // PUBLIC: polled for the auto-logout countdown modal
+	r.GET("/password-policy", passwordpolicy.GetPolicy)                    // PUBLIC: rules shown live on Register/Reset Password forms
+	r.POST("/check-email-available", user.CheckEmailAvailable)             // PUBLIC: returns {available:bool} for ONE email at a time — replaces the old bulk /existing-emails dump; used by Register's pre-session duplicate-email check
 
 	// Generated report PDFs. This MUST stay public because LINE's servers fetch
 	// the file from this URL when a report is pushed to a LINE chat (they have
@@ -152,6 +152,9 @@ func main() {
 		c.Next()
 	})
 	reportsFS.StaticFS("/", gin.Dir("./tmp/reports", false))
+	// Copilot LINE reports are moved outside the public static directory and
+	// served only through short-lived, file-scoped bearer tokens.
+	r.GET("/report/line-download/:token", report.DownloadCopilotLineReport)
 
 	// ===== Public Routes =====
 	r.POST("/automation/feed/update", automation.TriggerFeedUpdateHandler)
@@ -178,26 +181,26 @@ func main() {
 		authorized.GET("/auth/me", auth.Me)
 
 		// ===== Protected Routes for Vulnerability Management Authorization =====
-		authorized.GET("/tasks/status", vulnerability.ListStatus) // complete
-		authorized.GET("/vulnerabilities/list", vulnerability.ListVulnerability) // complete
-		authorized.GET("/assets/risk", vulnerability.ListAssetRisk) // complete
-		authorized.GET("/devices/risk", vulnerability.ListDeviceRisk) // complete
+		authorized.GET("/tasks/status", vulnerability.ListStatus)                                      // complete
+		authorized.GET("/vulnerabilities/list", vulnerability.ListVulnerability)                       // complete
+		authorized.GET("/assets/risk", vulnerability.ListAssetRisk)                                    // complete
+		authorized.GET("/devices/risk", vulnerability.ListDeviceRisk)                                  // complete
 		authorized.GET("/vulnerabilities/detail/by-name", vulnerability.ListVulnerabilityDetailByName) //complete
-		authorized.GET("/vulnerabilities/:task_id", vulnerability.ListVulnerabilityByTaskID) // complete
-		authorized.GET("/target-differ", vulnerability.ListTargetDiffer) // complete
-		authorized.GET("/vulnerabilities/level/:level", vulnerability.ListVulnerabilityByLevel) // complete
-		authorized.GET("/all-targets", vulnerability.ListALLTarget) // complete
+		authorized.GET("/vulnerabilities/:task_id", vulnerability.ListVulnerabilityByTaskID)           // complete
+		authorized.GET("/target-differ", vulnerability.ListTargetDiffer)                               // complete
+		authorized.GET("/vulnerabilities/level/:level", vulnerability.ListVulnerabilityByLevel)        // complete
+		authorized.GET("/all-targets", vulnerability.ListALLTarget)                                    // complete
 
 		// ===== Location =====
-		authorized.GET("/locations", location.ListLocation) // complete
-		authorized.GET("/locations/:id", location.ListLocationByID)  // complete
-		authorized.POST("/create-locations", location.CreateLocation) // complete
-		authorized.PATCH("/update-locations/:id", location.UpdateLocationByID) // complete
+		authorized.GET("/locations", location.ListLocation)                     // complete
+		authorized.GET("/locations/:id", location.ListLocationByID)             // complete
+		authorized.POST("/create-locations", location.CreateLocation)           // complete
+		authorized.PATCH("/update-locations/:id", location.UpdateLocationByID)  // complete
 		authorized.DELETE("/delete-locations/:id", location.DeleteLocationByID) // complete
 
 		// ===== Protected Routes for Line Notify History Authorization =====
-		authorized.GET("/history-notifies", line.ListHistoryNotify)                   // complete
-		authorized.DELETE("/delete-history-notifies", line.DeleteHistoryNotifyByIDs)  // complete
+		authorized.GET("/history-notifies", line.ListHistoryNotify)                    // complete
+		authorized.DELETE("/delete-history-notifies", line.DeleteHistoryNotifyByIDs)   // complete
 		authorized.POST("/history-notifies/cleanup", line.TriggerHistoryNotifyCleanup) // manual 6-month cleanup
 
 		// Any authenticated user (not just user_management roles) needs this for
@@ -206,12 +209,12 @@ func main() {
 		authorized.GET("/email-phone-numbers", user.ListEmailAndPhoneNumber)
 
 		// ===== Protected Routes for User Management Authorization =====
-		authorized.GET("/users", user.ListUser) // complete
-		authorized.GET("/users/:id", user.ListUserByID) // complete
-		authorized.PATCH("/update-users/:id", user.UpdateUserByID) // complete
-		authorized.DELETE("/delete-users/:id", user.DeleteUserByID) // complete
-		authorized.POST("/create-users", user.CreateUser) // complete
-		authorized.GET("/roles", user.ListRoles) // complete
+		authorized.GET("/users", user.ListUser)                        // complete
+		authorized.GET("/users/:id", user.ListUserByID)                // complete
+		authorized.PATCH("/update-users/:id", user.UpdateUserByID)     // complete
+		authorized.DELETE("/delete-users/:id", user.DeleteUserByID)    // complete
+		authorized.POST("/create-users", user.CreateUser)              // complete
+		authorized.GET("/roles", user.ListRoles)                       // complete
 		authorized.PATCH("/admin/users/:id", user.UpdateUserIDByAdmin) // complete
 
 		// ===== Dynamic Role & Permission Management =====
@@ -222,20 +225,20 @@ func main() {
 		authorized.DELETE("/roles/:id", role.DeleteRole)
 
 		// ===== Protected Routes for OTP Management Authorization =====
-		authorized.GET("/send-emails", otp.ListSendEmail) // complete
+		authorized.GET("/send-emails", otp.ListSendEmail)          // complete
 		authorized.PUT("/send-email/:id", otp.UpdateSendEmailByID) // complete
 
 		// ===== Protected Routes for Line Master Authorization =====
-		authorized.GET("/app-line-masters", line.ListAppLineMaster) // complete
-		authorized.POST("/create-app-line-masters", line.CreateAppLineMaster) // complete 
-		authorized.PATCH("/update-app-line-masters/:id", line.UpdateAppLineMasterByID) // complete
+		authorized.GET("/app-line-masters", line.ListAppLineMaster)                     // complete
+		authorized.POST("/create-app-line-masters", line.CreateAppLineMaster)           // complete
+		authorized.PATCH("/update-app-line-masters/:id", line.UpdateAppLineMasterByID)  // complete
 		authorized.DELETE("/delete-app-line-masters/:id", line.DeleteAppLineMasterByID) // complete
-		authorized.POST("/line/test-notify", line.TestLineNotifyByAppNotificationID) // complete
+		authorized.POST("/line/test-notify", line.TestLineNotifyByAppNotificationID)    // complete
 
 		// ===== Protected Routes for Line Notifications Authorization =====
-		authorized.GET("/app-notifications", line.ListAppNotification) // complete
-		authorized.POST("/create-app-notifications", line.CreateAppNotification) // complete
-		authorized.PATCH("/update-app-notifications/:id", line.UpdateAppNotificationByID) // complete
+		authorized.GET("/app-notifications", line.ListAppNotification)                     // complete
+		authorized.POST("/create-app-notifications", line.CreateAppNotification)           // complete
+		authorized.PATCH("/update-app-notifications/:id", line.UpdateAppNotificationByID)  // complete
 		authorized.DELETE("/delete-app-notifications/:id", line.DeleteAppNotificationByID) // complete
 
 		// ===== Report Management =====
@@ -249,11 +252,11 @@ func main() {
 		authorized.POST("/report-digests/:id/run", report.RunDigestNow)
 
 		// ===== Diagram Management =====
-		authorized.GET("/diagrams", diagram.ListDiagrams) 
-		authorized.GET("/diagrams/:id", diagram.ListDiagramByID) 
-		authorized.POST("/create-diagrams", diagram.CreateDiagram) 
-		authorized.PATCH("/update-diagrams/:id", diagram.UpdateDiagramByID) 
-		authorized.DELETE("/delete-diagrams/:id", diagram.DeleteDiagramByID) 
+		authorized.GET("/diagrams", diagram.ListDiagrams)
+		authorized.GET("/diagrams/:id", diagram.ListDiagramByID)
+		authorized.POST("/create-diagrams", diagram.CreateDiagram)
+		authorized.PATCH("/update-diagrams/:id", diagram.UpdateDiagramByID)
+		authorized.DELETE("/delete-diagrams/:id", diagram.DeleteDiagramByID)
 
 		// ===== Diagram Node Management =====
 		authorized.GET("/diagram-nodes", diagram.ListAppDiagramNodes)
@@ -282,13 +285,13 @@ func main() {
 		authorized.GET("/gmp/status", gmp.GetGMPStatus)
 		authorized.GET("/gmp/feeds", gmp.GetGMPFeeds)
 		// Trash / Recycle Bin
-		authorized.GET("/gmp/trash",                     gmp.GetGMPTrash)
-		authorized.POST("/gmp/trash/restore/:id",        gmp.RestoreGMPTrash)
-		authorized.DELETE("/gmp/trash",                  gmp.EmptyGMPTrash)
-		authorized.DELETE("/gmp/trash/task/:id",         gmp.DeleteGMPTrashTask)
-		authorized.DELETE("/gmp/trash/target/:id",       gmp.DeleteGMPTrashTarget)
-		authorized.DELETE("/gmp/trash/credential/:id",   gmp.DeleteGMPTrashCredential)
-		authorized.DELETE("/gmp/trash/portlist/:id",     gmp.DeleteGMPTrashPortList)
+		authorized.GET("/gmp/trash", gmp.GetGMPTrash)
+		authorized.POST("/gmp/trash/restore/:id", gmp.RestoreGMPTrash)
+		authorized.DELETE("/gmp/trash", gmp.EmptyGMPTrash)
+		authorized.DELETE("/gmp/trash/task/:id", gmp.DeleteGMPTrashTask)
+		authorized.DELETE("/gmp/trash/target/:id", gmp.DeleteGMPTrashTarget)
+		authorized.DELETE("/gmp/trash/credential/:id", gmp.DeleteGMPTrashCredential)
+		authorized.DELETE("/gmp/trash/portlist/:id", gmp.DeleteGMPTrashPortList)
 
 		// Port Lists
 		authorized.GET("/gmp/port-lists", gmp.ListGMPPortLists)
@@ -296,20 +299,20 @@ func main() {
 		authorized.POST("/gmp/port-lists/import", gmp.ImportGMPPortList)
 		authorized.PATCH("/gmp/port-lists/:id", gmp.UpdateGMPPortList)
 		authorized.DELETE("/gmp/port-lists/:id", gmp.DeleteGMPPortList)
-			authorized.GET("/gmp/port-lists/:id", gmp.GetGMPPortListDetail)
-			authorized.POST("/gmp/port-lists/:id/ranges", gmp.CreateGMPPortRange)
-			authorized.DELETE("/gmp/port-lists/:id/ranges/:range_id", gmp.DeleteGMPPortRange)
+		authorized.GET("/gmp/port-lists/:id", gmp.GetGMPPortListDetail)
+		authorized.POST("/gmp/port-lists/:id/ranges", gmp.CreateGMPPortRange)
+		authorized.DELETE("/gmp/port-lists/:id/ranges/:range_id", gmp.DeleteGMPPortRange)
 		// Credentials
 		authorized.GET("/gmp/credentials", gmp.ListGMPCredentials)
 		authorized.POST("/gmp/credentials", gmp.CreateGMPCredential)
 		authorized.PATCH("/gmp/credentials/:id", gmp.UpdateGMPCredential)
 		authorized.DELETE("/gmp/credentials/:id", gmp.DeleteGMPCredential)
-			authorized.GET("/gmp/tasks", gmp.ListGMPTasks)
-			authorized.POST("/gmp/tasks", gmp.CreateGMPTask)
-			authorized.POST("/gmp/tasks/:id/start", gmp.StartGMPTask)
-			authorized.POST("/gmp/tasks/:id/stop", gmp.StopGMPTask)
-			authorized.PATCH("/gmp/tasks/:id", gmp.UpdateGMPTask)
-			authorized.DELETE("/gmp/tasks/:id", gmp.DeleteGMPTask)
+		authorized.GET("/gmp/tasks", gmp.ListGMPTasks)
+		authorized.POST("/gmp/tasks", gmp.CreateGMPTask)
+		authorized.POST("/gmp/tasks/:id/start", gmp.StartGMPTask)
+		authorized.POST("/gmp/tasks/:id/stop", gmp.StopGMPTask)
+		authorized.PATCH("/gmp/tasks/:id", gmp.UpdateGMPTask)
+		authorized.DELETE("/gmp/tasks/:id", gmp.DeleteGMPTask)
 		authorized.GET("/gmp/targets", gmp.ListGMPTargets)
 		authorized.POST("/gmp/targets", gmp.CreateGMPTarget)
 		authorized.PATCH("/gmp/targets/:id", gmp.UpdateGMPTarget)
@@ -393,9 +396,9 @@ func main() {
 
 		// ===== TOTP (Authenticator App) =====
 		authorized.GET("/auth/totp/status", totpctrl.GetTOTPStatus)
-		authorized.POST("/auth/totp/init",   totpctrl.InitTOTPSetup)
+		authorized.POST("/auth/totp/init", totpctrl.InitTOTPSetup)
 		authorized.POST("/auth/totp/verify", totpctrl.VerifyTOTPSetup)
-		authorized.DELETE("/auth/totp",      totpctrl.DisableTOTP)
+		authorized.DELETE("/auth/totp", totpctrl.DisableTOTP)
 
 		// ===== Password Policy =====
 		// GET is registered publicly above (r.GET) so the Register/Reset
@@ -417,6 +420,13 @@ func main() {
 		// ===== AI Copilot (Tactical Chat & Autonomous Operations) =====
 		authorized.POST("/copilot/chat", copilot.ChatHandler)
 		authorized.GET("/copilot/quick-prompts", copilot.QuickPromptsHandler)
+		authorized.POST("/copilot/actions/confirm", copilot.ConfirmCopilotAction)
+		authorized.POST("/copilot/actions/cancel", copilot.CancelCopilotAction)
+		authorized.GET("/copilot/sessions", copilot.ListSessionsHandler)
+		authorized.POST("/copilot/sessions", copilot.CreateSessionHandler)
+		authorized.GET("/copilot/sessions/:id/messages", copilot.GetSessionMessagesHandler)
+		authorized.PUT("/copilot/sessions/:id", copilot.UpdateSessionHandler)
+		authorized.DELETE("/copilot/sessions/:id", copilot.DeleteSessionHandler)
 
 	}
 
