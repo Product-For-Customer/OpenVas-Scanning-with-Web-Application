@@ -3,11 +3,16 @@ package report
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	crand "crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -44,9 +49,24 @@ const (
 	// Generated reports are meant to be downloaded/emailed/sent-to-LINE shortly
 	// after creation, not kept as permanent public files — anything older than
 	// this is cleaned up by StartReportCleanupScheduler.
-	reportRetention     = 2 * time.Hour
-	reportCleanupPeriod = 30 * time.Minute
+	reportRetention      = 2 * time.Hour
+	reportCleanupPeriod  = 30 * time.Minute
+	copilotReportLinkTTL = 30 * time.Minute
 )
+
+var (
+	copilotReportsDir       = "./tmp/copilot-reports"
+	copyCopilotReportBytes  = io.Copy
+	renameCopilotReportFile = os.Rename
+	removeCopilotReportFile = os.Remove
+)
+
+type copilotReportDownloadGrant struct {
+	FileName  string
+	ExpiresAt time.Time
+}
+
+var copilotReportDownloadNow = time.Now
 
 // randomFileSuffix returns an unguessable hex string used in generated report
 // filenames. Without this, filenames were only distinguished by a second-
@@ -77,11 +97,16 @@ func StartReportCleanupScheduler() {
 }
 
 func cleanupStaleReportFiles() {
-	entries, err := os.ReadDir(fixedReportsDir)
+	cutoff := time.Now().Add(-reportRetention)
+	cleanupStaleReportFilesIn(fixedReportsDir, cutoff)
+	cleanupStaleReportFilesIn(copilotReportsDir, cutoff)
+}
+
+func cleanupStaleReportFilesIn(dir string, cutoff time.Time) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
-	cutoff := time.Now().Add(-reportRetention)
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasPrefix(entry.Name(), defaultPDFPrefix) {
 			continue
@@ -90,7 +115,7 @@ func cleanupStaleReportFiles() {
 		if err != nil || info.ModTime().After(cutoff) {
 			continue
 		}
-		path := filepath.Join(fixedReportsDir, entry.Name())
+		path := filepath.Join(dir, entry.Name())
 		if err := os.Remove(path); err != nil {
 			log.Printf("⚠️ failed to clean up stale report file %s: %v", path, err)
 		} else {
@@ -137,6 +162,224 @@ func buildPublicPDFURL(filePath string) string {
 	base := strings.TrimRight(os.Getenv("PATH_API_URL"), "/")
 	fileName := filepath.Base(filePath)
 	return fmt.Sprintf("%s/public/reports/%s", base, fileName)
+}
+
+// moveCopilotReportToPrivateDirectory removes a Copilot LINE report from the
+// public static reports directory before a download token is issued.
+func moveCopilotReportToPrivateDirectory(filePath string) (string, error) {
+	fileName := sanitizeBaseName(filepath.Base(filePath))
+	if fileName == "" || strings.ToLower(filepath.Ext(fileName)) != ".pdf" {
+		return "", fmt.Errorf("invalid Copilot report file")
+	}
+	info, err := os.Lstat(filePath)
+	if err != nil {
+		return "", fmt.Errorf("inspect generated report: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("generated report is not a regular file")
+	}
+	source, err := os.Open(filePath)
+	if err != nil {
+		return "", fmt.Errorf("open generated report: %w", err)
+	}
+	defer source.Close()
+	openedInfo, err := source.Stat()
+	if err != nil {
+		return "", fmt.Errorf("inspect opened report: %w", err)
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+		return "", fmt.Errorf("generated report changed while opening")
+	}
+	if err := os.MkdirAll(copilotReportsDir, 0700); err != nil {
+		return "", fmt.Errorf("create private report directory: %w", err)
+	}
+	if err := os.Chmod(copilotReportsDir, 0700); err != nil {
+		return "", fmt.Errorf("protect private report directory: %w", err)
+	}
+	destination := filepath.Join(copilotReportsDir, fileName)
+	if _, err := os.Lstat(destination); err == nil {
+		return "", fmt.Errorf("private report destination already exists")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("inspect private report destination: %w", err)
+	}
+
+	tempFile, err := os.CreateTemp(copilotReportsDir, "."+fileName+"-*.tmp")
+	if err != nil {
+		return "", fmt.Errorf("create private report copy: %w", err)
+	}
+	tempPath := tempFile.Name()
+	cleanupTemp := func(stage string, cause error, tempOpen bool) error {
+		var cleanupErrs []error
+		if tempOpen {
+			if closeErr := tempFile.Close(); closeErr != nil {
+				cleanupErrs = append(cleanupErrs, fmt.Errorf("close temporary report: %w", closeErr))
+			}
+		}
+		if removeErr := removeCopilotReportFile(tempPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			cleanupErrs = append(cleanupErrs, fmt.Errorf("remove temporary report: %w", removeErr))
+		}
+		if len(cleanupErrs) > 0 {
+			return fmt.Errorf("%s: %w; cleanup failed: %w", stage, cause, errors.Join(cleanupErrs...))
+		}
+		return fmt.Errorf("%s: %w", stage, cause)
+	}
+	if err := tempFile.Chmod(0600); err != nil {
+		return "", cleanupTemp("protect private report copy", err, true)
+	}
+	copied, copyErr := copyCopilotReportBytes(tempFile, source)
+	if copyErr != nil {
+		return "", cleanupTemp("copy generated report into private storage", copyErr, true)
+	}
+	if copied != openedInfo.Size() {
+		return "", cleanupTemp("copy generated report into private storage", fmt.Errorf("copied %d bytes, expected %d", copied, openedInfo.Size()), true)
+	}
+	currentInfo, err := source.Stat()
+	if err != nil {
+		return "", cleanupTemp("verify generated report copy", err, true)
+	}
+	if currentInfo.Size() != openedInfo.Size() || currentInfo.ModTime() != openedInfo.ModTime() {
+		return "", cleanupTemp("verify generated report copy", fmt.Errorf("generated report changed during copy"), true)
+	}
+	if err := tempFile.Sync(); err != nil {
+		return "", cleanupTemp("sync private report copy", err, true)
+	}
+	if err := tempFile.Close(); err != nil {
+		return "", cleanupTemp("close private report copy", err, false)
+	}
+	if err := source.Close(); err != nil {
+		return "", cleanupTemp("close generated report", err, false)
+	}
+	if err := renameCopilotReportFile(tempPath, destination); err != nil {
+		return "", cleanupTemp("publish private report copy", err, false)
+	}
+	if err := removeCopilotReportFile(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if rollbackErr := removeCopilotReportFile(destination); rollbackErr != nil && !errors.Is(rollbackErr, os.ErrNotExist) {
+			return "", fmt.Errorf("remove public report after copying: %w; private copy rollback failed: %v", err, rollbackErr)
+		}
+		return "", fmt.Errorf("remove public report after copying: %w; private copy was removed", err)
+	}
+	return destination, nil
+}
+
+func issueCopilotReportDownload(filePath string) (token, downloadURL string, err error) {
+	fileName := sanitizeBaseName(filepath.Base(filePath))
+	if fileName == "" || strings.ToLower(filepath.Ext(fileName)) != ".pdf" {
+		return "", "", fmt.Errorf("invalid Copilot report file")
+	}
+	privateDir, err := filepath.Abs(copilotReportsDir)
+	if err != nil {
+		return "", "", err
+	}
+	privateFile, err := filepath.Abs(filepath.Join(copilotReportsDir, fileName))
+	if err != nil {
+		return "", "", err
+	}
+	relative, err := filepath.Rel(privateDir, privateFile)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
+		return "", "", fmt.Errorf("report file is outside private storage")
+	}
+	info, err := os.Lstat(privateFile)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", "", fmt.Errorf("private report file is unavailable")
+	}
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		return "", "", fmt.Errorf("JWT_SECRET is required to issue a protected report link")
+	}
+	var nonce [16]byte
+	if _, err := crand.Read(nonce[:]); err != nil {
+		return "", "", fmt.Errorf("create report download token: %w", err)
+	}
+	claims := struct {
+		Scope     string `json:"scope"`
+		FileName  string `json:"file_name"`
+		ExpiresAt int64  `json:"expires_at"`
+		Nonce     string `json:"nonce"`
+	}{
+		Scope: "copilot-line-report", FileName: fileName,
+		ExpiresAt: copilotReportDownloadNow().Add(copilotReportLinkTTL).Unix(),
+		Nonce:     hex.EncodeToString(nonce[:]),
+	}
+	encodedClaims, err := json.Marshal(claims)
+	if err != nil {
+		return "", "", fmt.Errorf("encode report download token: %w", err)
+	}
+	payload := base64.RawURLEncoding.EncodeToString(encodedClaims)
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(payload))
+	signature := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	token = payload + "." + signature
+	baseURL := strings.TrimRight(os.Getenv("PATH_API_URL"), "/")
+	downloadURL = fmt.Sprintf("%s/report/line-download/%s", baseURL, token)
+	return token, downloadURL, nil
+}
+
+func lookupCopilotReportDownload(token string) (copilotReportDownloadGrant, bool) {
+	if len(token) == 0 || len(token) > 2048 {
+		return copilotReportDownloadGrant{}, false
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		return copilotReportDownloadGrant{}, false
+	}
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		return copilotReportDownloadGrant{}, false
+	}
+	suppliedSignature, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return copilotReportDownloadGrant{}, false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(parts[0]))
+	if subtle.ConstantTimeCompare(suppliedSignature, mac.Sum(nil)) != 1 {
+		return copilotReportDownloadGrant{}, false
+	}
+	encodedClaims, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return copilotReportDownloadGrant{}, false
+	}
+	var claims struct {
+		Scope     string `json:"scope"`
+		FileName  string `json:"file_name"`
+		ExpiresAt int64  `json:"expires_at"`
+		Nonce     string `json:"nonce"`
+	}
+	if err := json.Unmarshal(encodedClaims, &claims); err != nil {
+		return copilotReportDownloadGrant{}, false
+	}
+	if claims.Scope != "copilot-line-report" || claims.Nonce == "" || claims.FileName == "" ||
+		claims.FileName != sanitizeBaseName(claims.FileName) || strings.ToLower(filepath.Ext(claims.FileName)) != ".pdf" ||
+		copilotReportDownloadNow().Unix() >= claims.ExpiresAt {
+		return copilotReportDownloadGrant{}, false
+	}
+	return copilotReportDownloadGrant{FileName: claims.FileName, ExpiresAt: time.Unix(claims.ExpiresAt, 0)}, true
+}
+
+// DownloadCopilotLineReport serves one private report only while its scoped
+// LINE download token remains valid.
+func DownloadCopilotLineReport(c *gin.Context) {
+	grant, ok := lookupCopilotReportDownload(c.Param("token"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "report link is invalid or expired"})
+		return
+	}
+	fileName := sanitizeBaseName(grant.FileName)
+	if fileName == "" || filepath.Ext(strings.ToLower(fileName)) != ".pdf" {
+		c.JSON(http.StatusNotFound, gin.H{"error": "report not found"})
+		return
+	}
+	filePath := filepath.Join(copilotReportsDir, fileName)
+	info, err := os.Lstat(filePath)
+	if err != nil || !info.Mode().IsRegular() {
+		c.JSON(http.StatusNotFound, gin.H{"error": "report not found"})
+		return
+	}
+	c.Header("Cache-Control", "no-store, private, max-age=0")
+	c.Header("X-Robots-Tag", "noindex, nofollow")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Type", "application/pdf")
+	c.FileAttachment(filePath, fileName)
 }
 
 func getCaptureBaseURL() string {

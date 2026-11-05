@@ -9,10 +9,13 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/Tawunchai/openvas/audit"
 	"github.com/Tawunchai/openvas/config"
+	"github.com/Tawunchai/openvas/controller/gmp"
 	"github.com/Tawunchai/openvas/entity"
 	"github.com/Tawunchai/openvas/services"
 	"github.com/gin-gonic/gin"
@@ -131,4 +134,137 @@ func SendPDFToEmail(c *gin.Context) {
 		"message": fmt.Sprintf("Report sent to %s", userEmail),
 		"email":   userEmail,
 	})
+}
+
+type CopilotReportResult struct {
+	ReportID         string `json:"report_id"`
+	TaskID           string `json:"task_id"`
+	Channel          string `json:"channel"`
+	Status           string `json:"status"`
+	RecipientsSent   int    `json:"recipients_sent"`
+	RecipientsFailed int    `json:"recipients_failed"`
+	Error            string `json:"error,omitempty"`
+}
+
+var (
+	generateCopilotPDF     = generatePDFFromCapturePage
+	sendCopilotEmail       = sendEmailWithPDFAttachment
+	pushCopilotLine        = pushLineTextMessageToTarget
+	getCopilotTasks        = gmp.GetTasks
+	auditCopilotReportLog  = audit.Log
+	loadCopilotEmailSender = func() (entity.SendEmail, error) {
+		var sender entity.SendEmail
+		err := config.DB().First(&sender).Error
+		return sender, err
+	}
+	loadCopilotLineNotifications = func(userID uint) ([]entity.AppNotification, error) {
+		var notifications []entity.AppNotification
+		err := config.DB().Preload("AppLineMaster").Where("app_user_id = ? AND alert = ?", userID, true).Find(&notifications).Error
+		return notifications, err
+	}
+)
+
+// GenerateAndSendCopilotReport is shared with Copilot and reuses the normal
+// report renderer and delivery transports. It reports delivery only after a
+// recipient accepts the message.
+func GenerateAndSendCopilotReport(c *gin.Context, taskID, channel string, userID uint, userEmail string) (CopilotReportResult, error) {
+	taskID = strings.TrimSpace(taskID)
+	channel = strings.ToLower(strings.TrimSpace(channel))
+	if taskID == "" {
+		return CopilotReportResult{}, fmt.Errorf("task_id is required")
+	}
+	if channel != "line" && channel != "email" {
+		return CopilotReportResult{}, fmt.Errorf("channel must be line or email")
+	}
+	tasks, err := getCopilotTasks()
+	if err != nil {
+		return CopilotReportResult{}, fmt.Errorf("load OpenVAS tasks: %w", err)
+	}
+	var resolved *gmp.GMPTask
+	for i := range tasks {
+		if tasks[i].ID == taskID || strings.EqualFold(tasks[i].Name, taskID) {
+			if resolved != nil {
+				return CopilotReportResult{}, fmt.Errorf("task %q is ambiguous; use its UUID", taskID)
+			}
+			resolved = &tasks[i]
+		}
+	}
+	if resolved == nil {
+		return CopilotReportResult{}, fmt.Errorf("task %q not found", taskID)
+	}
+	if strings.TrimSpace(resolved.LastReport.Report.ID) == "" {
+		return CopilotReportResult{}, fmt.Errorf("task %q has no report to include", resolved.ID)
+	}
+	if channel == "email" && strings.TrimSpace(userEmail) == "" {
+		return CopilotReportResult{}, fmt.Errorf("authenticated user email is unavailable")
+	}
+	if channel == "line" && userID == 0 {
+		return CopilotReportResult{}, fmt.Errorf("authenticated user is unavailable")
+	}
+
+	filePath, err := generateCopilotPDF(buildCaptureURL([]string{resolved.ID}))
+	if err != nil {
+		return CopilotReportResult{}, fmt.Errorf("generate PDF: %w", err)
+	}
+	result := CopilotReportResult{ReportID: filepath.Base(filePath), TaskID: resolved.ID, Channel: channel}
+	if channel == "email" {
+		defer os.Remove(filePath)
+		pdfBytes, readErr := os.ReadFile(filePath)
+		if readErr != nil {
+			return result, fmt.Errorf("read generated PDF: %w", readErr)
+		}
+		sender, err := loadCopilotEmailSender()
+		if err != nil {
+			return result, fmt.Errorf("email is not configured")
+		}
+		if strings.TrimSpace(sender.Email) == "" || strings.TrimSpace(sender.PassApp) == "" {
+			return result, fmt.Errorf("email credentials are incomplete")
+		}
+		fileName := fmt.Sprintf("argus_report_%s.pdf", time.Now().Format("20060102_150405"))
+		if err := sendCopilotEmail(sender.Email, sender.PassApp, userEmail, fileName, pdfBytes); err != nil {
+			return result, fmt.Errorf("send email to %s: %w", userEmail, err)
+		}
+		result.RecipientsSent = 1
+	} else {
+		filePath, err = moveCopilotReportToPrivateDirectory(filePath)
+		if err != nil {
+			return result, fmt.Errorf("protect generated LINE report: %w", err)
+		}
+		notifications, err := loadCopilotLineNotifications(userID)
+		if err != nil {
+			return result, fmt.Errorf("load LINE recipients: %w", err)
+		}
+		if len(notifications) == 0 {
+			return result, fmt.Errorf("no enabled LINE recipients are configured for this user")
+		}
+		_, downloadURL, err := issueCopilotReportDownload(filePath)
+		if err != nil {
+			return result, fmt.Errorf("create protected LINE report link: %w", err)
+		}
+		message := fmt.Sprintf("📄 OpenVAS report for task %s\n%s", resolved.Name, downloadURL)
+		var failed []string
+		for _, n := range notifications {
+			if n.AppLineMaster == nil || strings.TrimSpace(n.AppLineMaster.Token) == "" || strings.TrimSpace(n.SendID) == "" {
+				result.RecipientsFailed++
+				failed = append(failed, fmt.Sprintf("notification %d is not deliverable", n.ID))
+				continue
+			}
+			if err := pushCopilotLine(n.AppLineMaster.Token, n.SendID, message); err != nil {
+				result.RecipientsFailed++
+				failed = append(failed, fmt.Sprintf("notification %d: %v", n.ID, err))
+				continue
+			}
+			result.RecipientsSent++
+		}
+		if result.RecipientsSent == 0 {
+			return result, fmt.Errorf("LINE delivery failed: %s", strings.Join(failed, "; "))
+		}
+	}
+	result.Status = "delivered"
+	if result.RecipientsFailed > 0 {
+		result.Status = "partial_failure"
+		result.Error = "some recipients failed"
+	}
+	auditCopilotReportLog(c, "report.sent", "report", result.ReportID, fmt.Sprintf("Copilot report delivery for task %s via %s: %s (%d sent, %d failed)", result.TaskID, result.Channel, result.Status, result.RecipientsSent, result.RecipientsFailed))
+	return result, nil
 }
