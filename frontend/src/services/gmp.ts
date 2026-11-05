@@ -442,6 +442,7 @@ export const getTaskStatusBg = (status: string): string => {
     case "interrupted":
       return "bg-red-50 text-red-600 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20";
     case "new":
+    case "queued":
       return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20";
     case "requested":
     case "stop requested":

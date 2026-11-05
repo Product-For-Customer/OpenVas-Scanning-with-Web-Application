@@ -29,6 +29,7 @@ export type ListDiscoveredHostsParams = {
   pageSize?: number;
   search?: string;
   status?: DiscoveredHostStatusFilter;
+  subnet?: string;
 };
 
 export type DiscoveredHostsPageDTO = {
@@ -57,6 +58,7 @@ export const ListDiscoveredHosts = async (params: ListDiscoveredHostsParams = {}
         page_size: pageSize,
         search: params.search?.trim() || undefined,
         status: params.status || undefined,
+        subnet: params.subnet?.trim() || undefined,
       },
     });
     const body = res.data ?? {};

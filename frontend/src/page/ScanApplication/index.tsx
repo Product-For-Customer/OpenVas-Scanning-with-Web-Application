@@ -823,6 +823,18 @@ const ScanApplicationPage: React.FC = () => {
   }, [fetchAll]);
 
   useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchAll();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-webscan", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-webscan", handleAutoRefresh);
+    };
+  }, [fetchAll]);
+
+  useEffect(() => {
     if (scanStatus?.is_running) {
       pollTimer.current = window.setInterval(() => void fetchAll(), 3000);
     }

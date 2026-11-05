@@ -45,6 +45,8 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
       });
 
       setSavedCred({ id: res.id, name: name.trim() });
+      window.dispatchEvent(new CustomEvent("argus:refresh-data", { detail: { action: "save_credential" } }));
+      window.dispatchEvent(new CustomEvent("argus:refresh-creds", { detail: { action: "save_credential" } }));
       onSuccess({ id: res.id, name: name.trim(), login: login.trim() });
     } catch (err: any) {
       console.error(err);

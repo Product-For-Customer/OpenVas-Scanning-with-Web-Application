@@ -1205,6 +1205,7 @@ const STATUS_COLORS: Record<string, string> = {
   done:            "#3b82f6",  // blue  — Done
   running:         "#10b981",  // emerald — Running
   requested:       "#94a3b8",  // slate  — Starting
+  queued:          "#f59e0b",  // amber  — Queued
   "stop requested":"#94a3b8",  // slate  — Stopping
   stopped:         "#f87171",  // red    — Stopped
   interrupted:     "#f87171",  // red    — Interrupted
@@ -1383,6 +1384,15 @@ const StatusCell: React.FC<{ status: string; progress: number }> = ({ status, pr
     );
   }
 
+  if (sl === "queued") {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+        <FiRefreshCw className="animate-spin text-[9px]" />
+        {t("scan.queued")}
+      </span>
+    );
+  }
+
   if (sl === "stop requested") {
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-white/45">
@@ -1470,8 +1480,9 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, onStart, onStop, onEdit, onDele
 
   const statusLower = task.status?.toLowerCase() ?? "";
   // "requested" = OpenVAS accepted the start command, not yet scanning
+  // "queued" = OpenVAS placed scan in scheduler queue before engine start
   // "stop requested" = OpenVAS accepted the stop command, not yet stopped
-  const isRequested     = statusLower === "requested";
+  const isRequested     = statusLower === "requested" || statusLower === "queued";
   const isStopRequested = statusLower === "stop requested";
   const isRunning       = statusLower === "running" || isRequested;
   const isTransitioning = isRequested || isStopRequested;
@@ -1722,7 +1733,19 @@ const ScanManagement: React.FC = () => {
   }, [fetchAll, fetchSchedules]);
 
   useEffect(() => {
-    const ACTIVE_STATUSES = ["running", "requested", "stop requested"];
+    const handleAutoRefresh = () => {
+      void fetchAll().then(() => { setLastUpdated(new Date()); setSecondsAgo(0); });
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-tasks", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-tasks", handleAutoRefresh);
+    };
+  }, [fetchAll]);
+
+  useEffect(() => {
+    const ACTIVE_STATUSES = ["running", "requested", "queued", "stop requested"];
     const hasActive = tasks.some(t => ACTIVE_STATUSES.includes(t.status?.toLowerCase() ?? ""));
     if (hasActive) {
       if (!pollingRef.current) pollingRef.current = setInterval(() => { void fetchTasksSilent(); }, 4000);
@@ -1832,8 +1855,8 @@ const ScanManagement: React.FC = () => {
   }, [scheduleBusyIds, fetchSchedules, t]);
 
 
-  const ACTIVE_STATUSES = ["running", "requested", "stop requested"];
-  const runningCount = tasks.filter(t => ["running", "requested"].includes(t.status?.toLowerCase() ?? "")).length;
+  const ACTIVE_STATUSES = ["running", "requested", "queued", "stop requested"];
+  const runningCount = tasks.filter(t => ["running", "requested", "queued"].includes(t.status?.toLowerCase() ?? "")).length;
   const doneCount    = tasks.filter(t => t.status?.toLowerCase() === "done").length;
   const stoppedCount = tasks.filter(t => ["stopped","interrupted"].includes(t.status?.toLowerCase() ?? "")).length;
   const hasRunning   = tasks.some(t => ACTIVE_STATUSES.includes(t.status?.toLowerCase() ?? ""));
@@ -1854,6 +1877,8 @@ const ScanManagement: React.FC = () => {
   const statusPriority = (t: GMPTaskDTO): number => {
     switch (t.status?.toLowerCase() ?? "") {
       case "running":          return 4;
+      case "queued":           return 4;
+      case "requested":        return 4;
       case "stop requested":   return 4; // treat as running-ish
       case "stopped":          return 3;
       case "interrupted":      return 3;

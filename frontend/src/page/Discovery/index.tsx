@@ -133,6 +133,28 @@ const DiscoveryPage: React.FC = () => {
     void fetchHosts();
   }, [fetchHosts]);
 
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      setPage(1);
+      void fetchHosts();
+      void fetchStatus();
+      void (async () => {
+        const settingsRes = await GetAppSettings();
+        const savedSubnet = settingsRes[DISCOVERY_SUBNET_KEY] ?? "";
+        if (savedSubnet) {
+          setSubnet(savedSubnet);
+          setSubnetInput(savedSubnet);
+        }
+      })();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-discovery", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-discovery", handleAutoRefresh);
+    };
+  }, [fetchHosts, fetchStatus]);
+
   // Real-time polling while a scan runs: status + hosts every POLL_MS so newly
   // discovered devices stream into the table live.
   useEffect(() => {
@@ -152,7 +174,16 @@ const DiscoveryPage: React.FC = () => {
       wasRunning.current = true;
     } else if (wasRunning.current) {
       wasRunning.current = false;
+      setPage(1);
       void fetchHosts();
+      void (async () => {
+        const settingsRes = await GetAppSettings();
+        const savedSubnet = settingsRes[DISCOVERY_SUBNET_KEY] ?? "";
+        if (savedSubnet) {
+          setSubnet(savedSubnet);
+          setSubnetInput(savedSubnet);
+        }
+      })();
     }
   }, [status?.is_running, fetchHosts]);
 

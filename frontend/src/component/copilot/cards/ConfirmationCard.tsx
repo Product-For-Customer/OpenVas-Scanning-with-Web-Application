@@ -4,28 +4,53 @@ import type { ConfirmationCardData } from "../../../services/copilot";
 
 interface Props {
   data: ConfirmationCardData;
-  onConfirm: (data: ConfirmationCardData) => void;
-  onCancel: () => void;
+  onConfirm: (data: ConfirmationCardData) => Promise<void>;
+  onCancel: (data: ConfirmationCardData) => Promise<void>;
 }
 
 export const ConfirmationCard: React.FC<Props> = ({ data, onConfirm, onCancel }) => {
-  const [confirmed, setConfirmed] = useState(false);
-  const [cancelled, setCancelled] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  if (confirmed) {
+  if (data.status === "completed") {
     return (
       <div className="my-3 rounded-2xl border border-emerald-400/30 bg-emerald-950/25 p-3.5 text-xs text-emerald-200 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.15)] flex items-center gap-2">
         <FiCheck className="text-emerald-400 text-sm shrink-0" />
-        <span>ยืนยันดำเนินการ {data.title} เรียบร้อยแล้ว</span>
+        <span>เซิร์ฟเวอร์ดำเนินการ {data.title} สำเร็จแล้ว</span>
       </div>
     );
   }
 
-  if (cancelled) {
+  if (data.status === "accepted") {
+    return (
+      <div className="my-3 rounded-2xl border border-sky-400/30 bg-sky-950/25 p-3.5 text-xs text-sky-200 backdrop-blur-xl shadow-[0_8px_32px_rgba(14,165,233,0.12)] flex items-center gap-2">
+        <FiCheck className="text-sky-400 text-sm shrink-0" />
+        <span>เซิร์ฟเวอร์ยอมรับคำขอ {data.title} แล้ว งานกำลังดำเนินการ</span>
+      </div>
+    );
+  }
+
+  if (data.status === "cancelled") {
     return (
       <div className="my-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 text-xs text-slate-300 backdrop-blur-xl flex items-center gap-2">
         <FiX className="text-slate-400 text-sm shrink-0" />
         <span>ยกเลิกคำสั่งเรียบร้อยแล้ว</span>
+      </div>
+    );
+  }
+
+  if (data.status === "failed") {
+    return (
+      <div className="my-3 rounded-2xl border border-red-400/30 bg-red-950/25 p-3.5 text-xs text-red-200 backdrop-blur-xl flex items-center gap-2">
+        <FiX className="text-red-400 text-sm shrink-0" />
+        <span>{data.error || "เซิร์ฟเวอร์ดำเนินการไม่สำเร็จ"}</span>
+      </div>
+    );
+  }
+
+  if (data.status === "pending") {
+    return (
+      <div className="my-3 rounded-2xl border border-amber-400/30 bg-amber-950/25 p-3.5 text-xs text-amber-100 backdrop-blur-xl">
+        กำลังรอผลยืนยันจากเซิร์ฟเวอร์{data.error ? ` — ${data.error}` : "..."}
       </div>
     );
   }
@@ -46,21 +71,31 @@ export const ConfirmationCard: React.FC<Props> = ({ data, onConfirm, onCancel })
 
         <div className="flex items-center gap-2 pt-1.5">
           <button
-            onClick={() => {
-              setConfirmed(true);
-              onConfirm(data);
+            disabled={submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              try {
+                await onConfirm(data);
+              } finally {
+                setSubmitting(false);
+              }
             }}
-            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-2 text-[11.5px] font-semibold text-white shadow-[0_4px_16px_rgba(239,68,68,0.4)] border border-white/20 hover:from-red-500 hover:to-rose-500 transition-all hover:scale-[1.01] active:scale-[0.99]"
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-3 py-2 text-[11.5px] font-semibold text-white shadow-[0_4px_16px_rgba(239,68,68,0.4)] border border-white/20 hover:from-red-500 hover:to-rose-500 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:cursor-wait"
           >
             <FiCheck className="text-xs" />
-            <span>ยืนยันดำเนินการ</span>
+            <span>{submitting ? "กำลังตรวจสอบ..." : "ยืนยันดำเนินการ"}</span>
           </button>
           <button
-            onClick={() => {
-              setCancelled(true);
-              onCancel();
+            disabled={submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              try {
+                await onCancel(data);
+              } finally {
+                setSubmitting(false);
+              }
             }}
-            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-3 py-2 text-[11.5px] font-medium text-slate-200 hover:text-white transition-all backdrop-blur-md hover:scale-[1.01] active:scale-[0.99]"
+            className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-3 py-2 text-[11.5px] font-medium text-slate-200 hover:text-white transition-all backdrop-blur-md hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:cursor-wait"
           >
             <FiX className="text-xs" />
             <span>ยกเลิก</span>

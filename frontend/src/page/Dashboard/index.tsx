@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import OverallSeverity from "./OverallSeverity";
 import GraphComparision from "./GraphComparision";
 import AverageVulnerability from "./Average";
@@ -27,41 +27,50 @@ const DashboardIndex: React.FC = () => {
     };
   }, []);
 
+  const fetchData = useCallback(async () => {
+    if (isFetchingRef.current) return;
+
+    try {
+      isFetchingRef.current = true;
+
+      if (isMountedRef.current) {
+        setLoading(true);
+      }
+
+      const res = await ListVulnerability();
+
+      if (!isMountedRef.current) return;
+
+      setVulnerabilityData(Array.isArray(res) ? res : []);
+    } catch (error) {
+      console.error("Failed to load vulnerability data:", error);
+
+      if (!isMountedRef.current) return;
+
+      setVulnerabilityData([]);
+    } finally {
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+      isFetchingRef.current = false;
+    }
+  }, []);
+
   useEffect(() => {
     if (hasFetchedRef.current) return;
     hasFetchedRef.current = true;
-
-    const fetchData = async () => {
-      if (isFetchingRef.current) return;
-
-      try {
-        isFetchingRef.current = true;
-
-        if (isMountedRef.current) {
-          setLoading(true);
-        }
-
-        const res = await ListVulnerability();
-
-        if (!isMountedRef.current) return;
-
-        setVulnerabilityData(Array.isArray(res) ? res : []);
-      } catch (error) {
-        console.error("Failed to load vulnerability data:", error);
-
-        if (!isMountedRef.current) return;
-
-        setVulnerabilityData([]);
-      } finally {
-        if (isMountedRef.current) {
-          setLoading(false);
-        }
-        isFetchingRef.current = false;
-      }
-    };
-
     void fetchData();
-  }, []);
+  }, [fetchData]);
+
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchData();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+    };
+  }, [fetchData]);
 
   return (
     <div className="relative isolate z-0 w-full overflow-visible">

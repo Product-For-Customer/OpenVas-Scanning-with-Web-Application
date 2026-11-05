@@ -160,6 +160,18 @@ const RemediationPage: React.FC = () => {
   }, [statusFilter, riskFilter, search]);
 
   useEffect(() => { void fetchAll(); }, [fetchAll]);
+
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchAll();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-remediation", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-remediation", handleAutoRefresh);
+    };
+  }, [fetchAll]);
   useEffect(() => { setPage(1); }, [rows]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));

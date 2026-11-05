@@ -314,6 +314,16 @@ const PortListsTab: React.FC<{ currentColor: string; accentGrad: string }> = ({
     void fetchLists();
   }, [fetchLists]);
 
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchLists();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+    };
+  }, [fetchLists]);
+
   const readFileAsText = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1035,6 +1045,18 @@ const CredentialsTab: React.FC<{ currentColor: string; accentGrad: string }> = (
     if (hasFetched.current) return;
     hasFetched.current = true;
     void fetchCreds();
+  }, [fetchCreds]);
+
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchCreds();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-creds", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-creds", handleAutoRefresh);
+    };
   }, [fetchCreds]);
 
 
@@ -1809,6 +1831,18 @@ const TargetsTab: React.FC<{ currentColor: string; accentGrad: string }> = ({
     if (hasFetched.current) return;
     hasFetched.current = true;
     void fetchAll();
+  }, [fetchAll]);
+
+  useEffect(() => {
+    const handleAutoRefresh = () => {
+      void fetchAll();
+    };
+    window.addEventListener("argus:refresh-data", handleAutoRefresh);
+    window.addEventListener("argus:refresh-targets", handleAutoRefresh);
+    return () => {
+      window.removeEventListener("argus:refresh-data", handleAutoRefresh);
+      window.removeEventListener("argus:refresh-targets", handleAutoRefresh);
+    };
   }, [fetchAll]);
 
 
