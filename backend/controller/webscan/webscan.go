@@ -2,6 +2,7 @@ package webscan
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/Tawunchai/openvas/entity"
 	"github.com/Tawunchai/openvas/services"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // ===========================
@@ -30,6 +32,17 @@ import (
 var scanMu sync.Mutex
 var isScanning bool
 var currentResultID uint
+
+// These workflow hooks keep the HTTP and Copilot paths on the same execution
+// path and allow tests to replace ZAP/background effects without scanning a
+// real target.
+var checkZAPReachable = ZAPReachable
+var launchWebScan = func(resultID uint, target entity.AppWebScanTarget, scanType string) {
+	go runWebScan(resultID, target, scanType)
+}
+var sendWebScanStartNotification = func(message string) {
+	go line.SendScanNotification(message)
+}
 
 // ===========================
 // Target CRUD
@@ -235,6 +248,12 @@ func webScanTypeLabel(scanType string) string {
 	return "Baseline Scan"
 }
 
+// NotifyCopilotScanStarted shares the normal scan-start notification with the
+// Copilot trigger path.
+func NotifyCopilotScanStarted(target entity.AppWebScanTarget, scanType string) {
+	sendWebScanStartNotification(buildWebScanStartMessage(target.Name, target.URL, scanType))
+}
+
 func buildWebScanStartMessage(targetName string, targetURL string, scanType string) string {
 	now, tz := webScanNowInAppTZ()
 	if strings.TrimSpace(targetName) == "" {
@@ -328,6 +347,76 @@ type triggerScanInput struct {
 	ConfirmActiveScan bool   `json:"confirm_active_scan"`
 }
 
+// StartWebScan creates the trackable result row and accepts the asynchronous
+// ZAP workflow. It deliberately returns "accepted" data; only the worker can
+// later mark the result completed or failed.
+func StartWebScan(target entity.AppWebScanTarget, scanType string) (entity.AppWebScanResult, error) {
+	if scanType != "baseline" && scanType != "full" {
+		return entity.AppWebScanResult{}, fmt.Errorf("scan_type must be baseline or full")
+	}
+	if err := ValidateTargetURL(target.URL); err != nil {
+		return entity.AppWebScanResult{}, fmt.Errorf("invalid scan target URL: %w", err)
+	}
+	if err := checkZAPReachable(); err != nil {
+		return entity.AppWebScanResult{}, fmt.Errorf("ZAP scanner is not reachable: %w", err)
+	}
+	scanMu.Lock()
+	if isScanning {
+		scanMu.Unlock()
+		return entity.AppWebScanResult{}, fmt.Errorf("another web scan is already running — only one can run at a time")
+	}
+	isScanning = true
+	scanMu.Unlock()
+
+	result := entity.AppWebScanResult{TargetID: target.ID, ScanType: scanType, Status: "spidering", StartedAt: time.Now()}
+	db := config.DB()
+	if err := db.Create(&result).Error; err != nil {
+		scanMu.Lock()
+		isScanning = false
+		scanMu.Unlock()
+		return entity.AppWebScanResult{}, fmt.Errorf("create web scan result: %w", err)
+	}
+	scanMu.Lock()
+	currentResultID = result.ID
+	scanMu.Unlock()
+	launchWebScan(result.ID, target, scanType)
+	return result, nil
+}
+
+// ResolveOrCreateCopilotTarget keeps Copilot scans inside the same URL
+// validation and registered-target workflow used by the web scan UI.
+func ResolveOrCreateCopilotTarget(c *gin.Context, name, targetURL string) (entity.AppWebScanTarget, error) {
+	name = strings.TrimSpace(name)
+	targetURL = strings.TrimSpace(targetURL)
+	if name == "" || targetURL == "" {
+		return entity.AppWebScanTarget{}, fmt.Errorf("target_name and target_url are required")
+	}
+	if err := ValidateTargetURL(targetURL); err != nil {
+		return entity.AppWebScanTarget{}, err
+	}
+	db := config.DB()
+	var byURL entity.AppWebScanTarget
+	err := db.Where("url = ?", targetURL).First(&byURL).Error
+	if err == nil {
+		return byURL, nil
+	}
+	if err != gorm.ErrRecordNotFound {
+		return entity.AppWebScanTarget{}, fmt.Errorf("resolve web scan target: %w", err)
+	}
+	var byName entity.AppWebScanTarget
+	if err := db.Where("LOWER(name) = LOWER(?)", name).First(&byName).Error; err == nil {
+		return entity.AppWebScanTarget{}, fmt.Errorf("target name %q already exists with a different URL", name)
+	} else if err != gorm.ErrRecordNotFound {
+		return entity.AppWebScanTarget{}, fmt.Errorf("check web scan target name: %w", err)
+	}
+	target := entity.AppWebScanTarget{Name: name, URL: targetURL}
+	if err := db.Create(&target).Error; err != nil {
+		return entity.AppWebScanTarget{}, fmt.Errorf("create web scan target: %w", err)
+	}
+	audit.Log(c, "webscan_target.created", "webscan_target", fmt.Sprintf("%d", target.ID), fmt.Sprintf("Copilot registered web scan target %s (%s)", target.Name, target.URL))
+	return target, nil
+}
+
 func TriggerWebScan(c *gin.Context) {
 	targetIDRaw, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -364,42 +453,18 @@ func TriggerWebScan(c *gin.Context) {
 		return
 	}
 
-	if err := ZAPReachable(); err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "ZAP scanner is not reachable: " + err.Error()})
+	result, err := StartWebScan(target, input.ScanType)
+	if err != nil {
+		status := http.StatusServiceUnavailable
+		if strings.Contains(err.Error(), "already running") || strings.Contains(err.Error(), "only one can run") {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
-
-	scanMu.Lock()
-	if isScanning {
-		scanMu.Unlock()
-		c.JSON(http.StatusConflict, gin.H{"error": "another web scan is already running — only one can run at a time"})
-		return
-	}
-	isScanning = true
-	scanMu.Unlock()
-
-	result := entity.AppWebScanResult{
-		TargetID:  target.ID,
-		ScanType:  input.ScanType,
-		Status:    "spidering",
-		StartedAt: time.Now(),
-	}
-	if err := db.Create(&result).Error; err != nil {
-		scanMu.Lock()
-		isScanning = false
-		scanMu.Unlock()
-		services.RespondInternalError(c, err)
-		return
-	}
-
-	scanMu.Lock()
-	currentResultID = result.ID
-	scanMu.Unlock()
-
-	go runWebScan(result.ID, target, input.ScanType)
 
 	// Notify LINE: web scan started (with target URL)
-	go line.SendScanNotification(buildWebScanStartMessage(target.Name, target.URL, input.ScanType))
+	NotifyCopilotScanStarted(target, input.ScanType)
 
 	audit.Log(c, "webscan.triggered", "webscan_result", fmt.Sprintf("%d", result.ID), fmt.Sprintf("started a %s scan against %s (%s)", input.ScanType, target.Name, target.URL))
 
@@ -407,24 +472,46 @@ func TriggerWebScan(c *gin.Context) {
 }
 
 func GetWebScanStatus(c *gin.Context) {
-	scanMu.Lock()
-	running := isScanning
-	resultID := currentResultID
-	scanMu.Unlock()
-
-	if !running {
-		c.JSON(http.StatusOK, gin.H{"is_running": false})
+	running, result, err := GetWebScanStatusSnapshot(nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
-	db := config.DB()
-	var result entity.AppWebScanResult
-	if err := db.First(&result, "id = ?", resultID).Error; err != nil {
+	if result == nil {
 		c.JSON(http.StatusOK, gin.H{"is_running": running})
 		return
 	}
-
 	c.JSON(http.StatusOK, gin.H{"is_running": running, "data": result})
+}
+
+// GetWebScanStatusSnapshot returns either an explicitly requested result or
+// the current/latest result without writing to an HTTP response.
+func GetWebScanStatusSnapshot(resultID *uint) (bool, *entity.AppWebScanResult, error) {
+	scanMu.Lock()
+	running := isScanning
+	currentID := currentResultID
+	scanMu.Unlock()
+	db := config.DB()
+	var result entity.AppWebScanResult
+	if resultID != nil {
+		if err := db.First(&result, "id = ?", *resultID).Error; err != nil {
+			return running, nil, err
+		}
+		return running && result.ID == currentID, &result, nil
+	}
+	if running {
+		if err := db.First(&result, "id = ?", currentID).Error; err != nil {
+			return true, nil, err
+		}
+		return true, &result, nil
+	}
+	if err := db.Order("started_at DESC").First(&result).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil, nil
+		}
+		return false, nil, err
+	}
+	return false, &result, nil
 }
 
 // StopWebScan stops whatever phase (spider or active scan) is currently
@@ -488,17 +575,29 @@ func StopWebScan(c *gin.Context) {
 // ===========================
 
 func ListWebScanResults(c *gin.Context) {
-	db := config.DB()
-	var results []entity.AppWebScanResult
-	query := db.Order("started_at DESC")
-	if targetID := c.Query("target_id"); targetID != "" {
-		query = query.Where("target_id = ?", targetID)
-	}
-	if err := query.Find(&results).Error; err != nil {
+	results, err := ListWebScanResultsSnapshot(c.Query("target_id"), 0)
+	if err != nil {
 		services.RespondInternalError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": results})
+}
+
+// ListWebScanResultsSnapshot returns stored scan results without writing an
+// HTTP response, for both API handlers and Copilot status tools.
+func ListWebScanResultsSnapshot(targetID string, limit int) ([]entity.AppWebScanResult, error) {
+	var results []entity.AppWebScanResult
+	query := config.DB().Order("started_at DESC")
+	if strings.TrimSpace(targetID) != "" {
+		query = query.Where("target_id = ?", targetID)
+	}
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	if err := query.Find(&results).Error; err != nil {
+		return nil, err
+	}
+	return results, nil
 }
 
 // DeleteWebScanResult removes one scan-history row and its findings. A scan
@@ -550,16 +649,29 @@ func ListWebScanFindings(c *gin.Context) {
 		return
 	}
 
-	db := config.DB()
-	var findings []entity.AppWebScanFinding
-	if err := db.
-		Where("result_id = ?", resultID).
-		Order("CASE risk WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 WHEN 'Low' THEN 2 ELSE 3 END, alert_name ASC").
-		Find(&findings).Error; err != nil {
+	_, findings, err := GetWebScanFindingsSnapshot(uint(resultID))
+	if err != nil {
 		services.RespondInternalError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": findings})
+}
+
+// GetWebScanFindingsSnapshot validates the result and returns its stored
+// findings plus status without writing an HTTP response.
+func GetWebScanFindingsSnapshot(resultID uint) (string, []entity.AppWebScanFinding, error) {
+	var result entity.AppWebScanResult
+	if err := config.DB().First(&result, "id = ?", resultID).Error; err != nil {
+		return "", nil, err
+	}
+	var findings []entity.AppWebScanFinding
+	if err := config.DB().
+		Where("result_id = ?", resultID).
+		Order("CASE risk WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 WHEN 'Low' THEN 2 ELSE 3 END, alert_name ASC").
+		Find(&findings).Error; err != nil {
+		return result.Status, nil, err
+	}
+	return result.Status, findings, nil
 }
 
 // ===========================

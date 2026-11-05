@@ -1,6 +1,7 @@
 package remediation
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -420,39 +421,64 @@ func GetFixScript(c *gin.Context) {
 // contains the finding, the sync engine auto-verifies it closed. This is the
 // one-click "prove it's fixed" action the whole feature is built around.
 func RescanRemediation(c *gin.Context) {
-	db := config.DB()
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
 		return
 	}
+	result, err := StartRemediationRescan(c, uint(id))
+	if err != nil {
+		status := http.StatusServiceUnavailable
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			status = http.StatusNotFound
+		} else if strings.Contains(err.Error(), "no associated scan task") {
+			status = http.StatusBadRequest
+		}
+		services.RespondError(c, status, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "re-scan requested", "remediation_id": result.RemediationID, "task_id": result.TaskID, "report_id": result.ReportID, "status": result.Status, "error": result.Error})
+}
+
+type RemediationRescanResult struct {
+	RemediationID uint   `json:"remediation_id"`
+	TaskID        string `json:"task_id"`
+	ReportID      string `json:"report_id"`
+	Status        string `json:"status"`
+	Error         string `json:"error,omitempty"`
+}
+
+var startRemediationTask = gmp.StartTask
+
+// StartRemediationRescan is the shared workflow for the HTTP endpoint and
+// Copilot. It returns only after GMP has accepted the task start.
+func StartRemediationRescan(c *gin.Context, id uint) (RemediationRescanResult, error) {
+	db := config.DB()
 	var item entity.AppRemediation
 	if err := db.First(&item, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
-		return
+		return RemediationRescanResult{}, err
 	}
 	if strings.TrimSpace(item.TaskID) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "this finding has no associated scan task to re-run"})
-		return
+		return RemediationRescanResult{}, fmt.Errorf("this finding has no associated scan task to re-run")
 	}
-
-	reportID, err := gmp.StartTask(item.TaskID)
+	reportID, err := startRemediationTask(item.TaskID)
 	if err != nil {
-		// gvmd unreachable / task already running — surface as 503, not 500.
-		services.RespondError(c, http.StatusServiceUnavailable, err)
-		return
+		return RemediationRescanResult{}, fmt.Errorf("start remediation task %s: %w", item.TaskID, err)
 	}
 
 	actor := c.GetString("user_email")
-	db.Create(&entity.AppRemediationNote{
+	result := RemediationRescanResult{RemediationID: item.ID, TaskID: item.TaskID, ReportID: reportID, Status: "accepted"}
+	if err := db.Create(&entity.AppRemediationNote{
 		RemediationID: item.ID,
 		AuthorID:      c.GetUint("user_id"),
 		AuthorName:    actor,
 		Kind:          "system",
 		Body:          fmt.Sprintf("Re-scan requested to verify the fix (task %s, report %s). It will auto-close if no longer detected.", item.TaskID, reportID),
-	})
+	}).Error; err != nil {
+		result.Status = "partial_failure"
+		result.Error = fmt.Sprintf("scan start was accepted (task %s, report %s), but writing the remediation note failed: %v", item.TaskID, reportID, err)
+	}
 	audit.Log(c, "remediation.rescan", "remediation", fmt.Sprintf("%d", item.ID),
 		fmt.Sprintf("re-scan task %s (report %s) for %s @ %s", item.TaskID, reportID, item.VulnName, item.HostIP))
-
-	c.JSON(http.StatusOK, gin.H{"message": "re-scan started", "report_id": reportID})
+	return result, nil
 }

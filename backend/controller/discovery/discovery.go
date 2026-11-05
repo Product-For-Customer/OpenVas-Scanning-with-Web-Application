@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ var isScanning bool
 var lastScanStartedAt time.Time
 var lastScanFinishedAt time.Time
 var lastScanError string
+var lastScanSubnet string
 
 // lastScanHostsFound is the running count of live hosts saved so far by the
 // in-progress (or most recent) scan. Exposed via the status endpoint so the
@@ -68,6 +70,9 @@ type nmapHost struct {
 	Ports struct {
 		Port []nmapPort `xml:"port"`
 	} `xml:"ports"`
+	Hostscript struct {
+		Script []nmapScript `xml:"script"`
+	} `xml:"hostscript"`
 }
 
 type nmapStatus struct {
@@ -84,10 +89,28 @@ type nmapHostname struct {
 }
 
 type nmapPort struct {
-	PortID string `xml:"portid,attr"`
-	State  struct {
+	PortID  string       `xml:"portid,attr"`
+	State   struct {
 		State string `xml:"state,attr"`
 	} `xml:"state"`
+	Scripts []nmapScript `xml:"script"`
+}
+
+type nmapScript struct {
+	ID     string      `xml:"id,attr"`
+	Output string      `xml:"output,attr"`
+	Tables []nmapTable `xml:"table"`
+}
+
+type nmapTable struct {
+	Key      string      `xml:"key,attr"`
+	Elements []nmapElem  `xml:"elem"`
+	Tables   []nmapTable `xml:"table"`
+}
+
+type nmapElem struct {
+	Key   string `xml:"key,attr"`
+	Value string `xml:",chardata"`
 }
 
 // ===========================
@@ -109,55 +132,126 @@ func getDiscoverySubnet(db *gorm.DB) string {
 	return strings.TrimSpace(cfg.Value)
 }
 
-func TriggerDiscoveryScanHandler(c *gin.Context) {
+// ConfiguredSubnet returns the subnet selected in Discovery settings.
+func ConfiguredSubnet() (string, error) {
 	subnet := getDiscoverySubnet(config.DB())
 	if subnet == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "discovery subnet is not configured — set it on the Asset Discovery page first"})
-		return
+		return "", fmt.Errorf("discovery subnet is not configured — set it on the Asset Discovery page first")
 	}
 	if err := ValidateSubnet(subnet); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		return "", err
 	}
+	return subnet, nil
+}
 
+// SetDiscoverySubnet updates the configured discovery subnet in SystemConfig.
+func SetDiscoverySubnet(db *gorm.DB, subnet string) error {
+	subnet = strings.TrimSpace(subnet)
+	if err := ValidateSubnet(subnet); err != nil {
+		return err
+	}
+	var cfg entity.SystemConfig
+	if err := db.Where("key = ?", discoverySubnetKey).First(&cfg).Error; err != nil {
+		cfg = entity.SystemConfig{Key: discoverySubnetKey, Value: subnet}
+		return db.Create(&cfg).Error
+	}
+	return db.Model(&cfg).Update("value", subnet).Error
+}
+
+// StartDiscoveryScan starts a configured discovery job and returns as soon as
+// the background job is accepted. It is shared by the HTTP handler and Copilot.
+func StartDiscoveryScan(subnet string) (time.Time, error) {
+	subnet = strings.TrimSpace(subnet)
+	if err := ValidateSubnet(subnet); err != nil {
+		return time.Time{}, err
+	}
+	_ = SetDiscoverySubnet(config.DB(), subnet)
 	scanMu.Lock()
 	if isScanning {
 		scanMu.Unlock()
-		c.JSON(http.StatusConflict, gin.H{"error": "a discovery scan is already running"})
-		return
+		return time.Time{}, fmt.Errorf("a discovery scan is already running")
 	}
 	isScanning = true
 	lastScanStartedAt = time.Now()
+	lastScanFinishedAt = time.Time{}
 	lastScanError = ""
 	lastScanHostsFound = 0
+	lastScanSubnet = subnet
+	startedAt := lastScanStartedAt
 	scanMu.Unlock()
-
 	go runDiscoveryScan(subnet)
+	return startedAt, nil
+}
+
+// StartConfiguredDiscoveryScan uses the subnet configured by an administrator.
+func StartConfiguredDiscoveryScan() (string, time.Time, error) {
+	subnet, err := ConfiguredSubnet()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	startedAt, err := StartDiscoveryScan(subnet)
+	return subnet, startedAt, err
+}
+
+// DiscoveryScanStatus is a snapshot suitable for both API and tool responses.
+type DiscoveryScanStatus struct {
+	IsRunning  bool      `json:"is_running"`
+	Subnet     string    `json:"subnet,omitempty"`
+	StartedAt  time.Time `json:"started_at,omitempty"`
+	FinishedAt time.Time `json:"finished_at,omitempty"`
+	LastError  string    `json:"last_error,omitempty"`
+	HostsFound int       `json:"hosts_found"`
+}
+
+func GetDiscoveryScanStatus() DiscoveryScanStatus {
+	scanMu.Lock()
+	defer scanMu.Unlock()
+
+	currentSubnet := lastScanSubnet
+	if currentSubnet == "" && config.DB() != nil {
+		currentSubnet = getDiscoverySubnet(config.DB())
+	}
+
+	found := lastScanHostsFound
+	if !isScanning && currentSubnet != "" && found == 0 && config.DB() != nil {
+		var cnt int64
+		_ = config.DB().Model(&entity.AppDiscoveredHost{}).
+			Where("ip_address::inet <<= ?::inet", currentSubnet).
+			Count(&cnt).Error
+		found = int(cnt)
+	}
+
+	return DiscoveryScanStatus{
+		IsRunning: isScanning, Subnet: currentSubnet, StartedAt: lastScanStartedAt,
+		FinishedAt: lastScanFinishedAt, LastError: lastScanError,
+		HostsFound: found,
+	}
+}
+
+func TriggerDiscoveryScanHandler(c *gin.Context) {
+	subnet, err := ConfiguredSubnet()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	startedAt, err := StartDiscoveryScan(subnet)
+	if err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
 
 	audit.Log(c, "discovery_scan.triggered", "discovery_scan", "", "started a network asset discovery scan")
 
 	c.JSON(http.StatusOK, gin.H{
+		"status":     "accepted",
 		"message":    "discovery scan started",
-		"started_at": lastScanStartedAt,
+		"subnet":     subnet,
+		"started_at": startedAt,
 	})
 }
 
 func GetDiscoveryScanStatusHandler(c *gin.Context) {
-	scanMu.Lock()
-	running := isScanning
-	startedAt := lastScanStartedAt
-	finishedAt := lastScanFinishedAt
-	lastErr := lastScanError
-	hostsFound := lastScanHostsFound
-	scanMu.Unlock()
-
-	c.JSON(http.StatusOK, gin.H{
-		"is_running":  running,
-		"started_at":  startedAt,
-		"finished_at": finishedAt,
-		"last_error":  lastErr,
-		"hosts_found": hostsFound,
-	})
+	c.JSON(http.StatusOK, GetDiscoveryScanStatus())
 }
 
 // ListDiscoveredHosts returns a paginated, optionally filtered/searched page
@@ -190,8 +284,14 @@ func ListDiscoveredHosts(c *gin.Context) {
 
 	search := strings.TrimSpace(c.Query("search"))
 	statusFilter := strings.TrimSpace(c.Query("status"))
+	subnetParam := strings.TrimSpace(c.Query("subnet"))
 
 	query := db.Model(&entity.AppDiscoveredHost{})
+	if subnetParam != "" {
+		if _, _, err := net.ParseCIDR(subnetParam); err == nil {
+			query = query.Where("ip_address::inet <<= ?::inet", subnetParam)
+		}
+	}
 	if search != "" {
 		like := "%" + search + "%"
 		query = query.Where("ip_address ILIKE ? OR hostname ILIKE ? OR open_ports ILIKE ?", like, like, like)
@@ -213,7 +313,7 @@ func ListDiscoveredHosts(c *gin.Context) {
 
 	var hosts []entity.AppDiscoveredHost
 	if err := query.
-		Order("is_known_target ASC, first_seen_at DESC").
+		Order("last_seen_at DESC, first_seen_at DESC").
 		Limit(pageSize).
 		Offset((page - 1) * pageSize).
 		Find(&hosts).Error; err != nil {
@@ -414,6 +514,109 @@ func streamScanOutput(r io.Reader) (int, error) {
 	return upCount, nil
 }
 
+var netbiosRegex = regexp.MustCompile(`(?i)NetBIOS\s+name:\s*([A-Za-z0-9_-]+)`)
+var smbComputerRegex = regexp.MustCompile(`(?i)(?:Computer name|NetBIOS computer name):\s*([A-Za-z0-9_-]+)`)
+var sslCNRegex = regexp.MustCompile(`(?i)commonName=([^\r\n,/]+)`)
+
+func extractHostname(db *gorm.DB, h nmapHost, ip string) string {
+	// 1. Standard DNS PTR hostname from Nmap
+	for _, hn := range h.Hostnames.Hostname {
+		if name := strings.TrimSpace(hn.Name); name != "" {
+			return name
+		}
+	}
+
+	// 2. NetBIOS name from hostscript nbstat
+	for _, sc := range h.Hostscript.Script {
+		if sc.ID == "nbstat" {
+			if m := netbiosRegex.FindStringSubmatch(sc.Output); len(m) > 1 {
+				name := strings.TrimSpace(m[1])
+				if name != "" && !strings.EqualFold(name, "unknown") {
+					return name
+				}
+			}
+		}
+		if sc.ID == "smb-os-discovery" {
+			if m := smbComputerRegex.FindStringSubmatch(sc.Output); len(m) > 1 {
+				name := strings.TrimSpace(m[1])
+				if name != "" && !strings.EqualFold(name, "unknown") {
+					return name
+				}
+			}
+		}
+	}
+
+	// 3. SSL certificate CommonName or SMB from port scripts
+	for _, p := range h.Ports.Port {
+		for _, sc := range p.Scripts {
+			if sc.ID == "smb-os-discovery" {
+				if m := smbComputerRegex.FindStringSubmatch(sc.Output); len(m) > 1 {
+					name := strings.TrimSpace(m[1])
+					if name != "" && !strings.EqualFold(name, "unknown") {
+						return name
+					}
+				}
+			}
+			if sc.ID == "ssl-cert" {
+				for _, tbl := range sc.Tables {
+					if tbl.Key == "subject" {
+						for _, el := range tbl.Elements {
+							if el.Key == "commonName" && strings.TrimSpace(el.Value) != "" {
+								return strings.TrimSpace(el.Value)
+							}
+						}
+					}
+				}
+				if m := sslCNRegex.FindStringSubmatch(sc.Output); len(m) > 1 {
+					name := strings.TrimSpace(m[1])
+					if name != "" {
+						return name
+					}
+				}
+			}
+		}
+	}
+
+	// 4. Known OpenVAS Target name match
+	if db != nil {
+		var targetName string
+		if err := db.Raw(`SELECT name FROM public.targets WHERE hosts = ? AND name IS NOT NULL AND BTRIM(name) <> '' LIMIT 1`, ip).Scan(&targetName).Error; err == nil && targetName != "" {
+			return targetName
+		}
+	}
+
+	// 5. Fallback: OS resolver / mDNS / /etc/hosts via getent or net.LookupAddr
+	return resolveFallbackHostname(ip)
+}
+
+func resolveFallbackHostname(ip string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "getent", "hosts", ip)
+	out, err := cmd.Output()
+	if err == nil && len(out) > 0 {
+		fields := strings.Fields(string(out))
+		if len(fields) >= 2 {
+			candidate := strings.TrimSpace(fields[1])
+			if candidate != "" && candidate != ip {
+				return candidate
+			}
+		}
+	}
+
+	var resolver net.Resolver
+	names, err := resolver.LookupAddr(ctx, ip)
+	if err == nil && len(names) > 0 {
+		cleaned := strings.TrimSuffix(strings.TrimSpace(names[0]), ".")
+		if cleaned != "" && cleaned != ip {
+			return cleaned
+		}
+	}
+
+	return ""
+}
+
 // saveDiscoveredHost upserts one nmap host row and reports whether it counted
 // as a live ("up") host with a resolvable IPv4 address.
 func saveDiscoveredHost(db *gorm.DB, knownIPs map[string]bool, h nmapHost, now time.Time) bool {
@@ -432,10 +635,7 @@ func saveDiscoveredHost(db *gorm.DB, knownIPs map[string]bool, h nmapHost, now t
 		return false
 	}
 
-	hostname := ""
-	if len(h.Hostnames.Hostname) > 0 {
-		hostname = h.Hostnames.Hostname[0].Name
-	}
+	hostname := extractHostname(db, h, ip)
 
 	var openPorts []string
 	for _, p := range h.Ports.Port {
@@ -470,12 +670,16 @@ func saveDiscoveredHost(db *gorm.DB, knownIPs map[string]bool, h nmapHost, now t
 		return false
 	}
 
-	db.Model(&existing).Updates(map[string]interface{}{
-		"hostname":        hostname,
+	updates := map[string]interface{}{
 		"open_ports":      strings.Join(openPorts, ","),
 		"is_known_target": isKnown,
 		"last_seen_at":    now,
-	})
+	}
+	if hostname != "" || existing.Hostname == "" {
+		updates["hostname"] = hostname
+	}
+
+	db.Model(&existing).Updates(updates)
 	return true
 }
 

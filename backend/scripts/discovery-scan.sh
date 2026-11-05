@@ -54,6 +54,6 @@ docker run --rm \
   --cap-add NET_RAW --cap-add NET_ADMIN \
   --read-only --tmpfs /tmp \
   instrumentisto/nmap:latest \
-  -T4 -F -oX - "${SUBNET}"
+  -T4 -F --script nbstat,ssl-cert,smb-os-discovery -oX - "${SUBNET}"
 
 echo "[$(date -Iseconds)] DONE network discovery scan" >&2

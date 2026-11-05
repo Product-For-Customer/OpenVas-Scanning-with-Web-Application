@@ -562,10 +562,8 @@ func CreateTargetFull(p CreateTargetParams) (string, error) {
 		multiIPs = "1"
 	}
 
-	excludePart := ""
-	if p.ExcludeHosts != "" {
-		excludePart = fmt.Sprintf(`<exclude_hosts>%s</exclude_hosts>`, xmlEscape(p.ExcludeHosts))
-	}
+	// GMP modify_target requires <exclude_hosts> whenever <hosts> is present
+	excludePart := fmt.Sprintf(`<exclude_hosts>%s</exclude_hosts>`, xmlEscape(p.ExcludeHosts))
 
 	portListPart := ""
 	if p.PortListID != "" {
@@ -935,10 +933,8 @@ func ModifyTarget(id string, p CreateTargetParams) error {
 	if p.MultipleIPs {
 		multiIPs = "1"
 	}
-	excludePart := ""
-	if p.ExcludeHosts != "" {
-		excludePart = fmt.Sprintf(`<exclude_hosts>%s</exclude_hosts>`, xmlEscape(p.ExcludeHosts))
-	}
+	// GMP modify_target requires <exclude_hosts> whenever <hosts> is present
+	excludePart := fmt.Sprintf(`<exclude_hosts>%s</exclude_hosts>`, xmlEscape(p.ExcludeHosts))
 	portListPart := ""
 	if p.PortListID != "" {
 		portListPart = fmt.Sprintf(`<port_list id="%s"/>`, xmlEscape(p.PortListID))
