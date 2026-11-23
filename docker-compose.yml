@@ -296,7 +296,7 @@ services:
       - pg-gvm
     volumes:
       - psql_socket_vol:/var/run/postgresql
-      - ./db.sql:/init.sql:ro
+      - ./backend/scripts/db.sql:/init.sql:ro
     command: >
       sh -c "
       sleep 45 &&
@@ -379,7 +379,7 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "9000:9000"
+      - "9100:9000"
     volumes:
       # NOTE: the raw docker.sock bind-mount was removed — the backend now
       # reaches Docker only through docker-socket-proxy (see DOCKER_HOST below).
@@ -402,6 +402,13 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - OLLAMA_API_URL=${OLLAMA_API_URL:-}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b}
+      # GMP credentials for gvmd. Without these the code falls back to the
+      # well-known admin/admin default and logs a security warning.
+      - GVM_USERNAME=${GVM_USERNAME}
+      - GVM_PASSWORD=${GVM_PASSWORD}
+      - GVM_SOCKET_PATH=${GVM_SOCKET_PATH}
+      # Optional: raises the NVD rate limit for CVE enrichment (blank = anonymous).
+      - NVD_API_KEY=${NVD_API_KEY}
       # Route every `docker` / `docker compose` call through the filtered proxy
       # instead of a locally-mounted socket.
       - DOCKER_HOST=tcp://docker-socket-proxy:2375
@@ -421,7 +428,7 @@ services:
     container_name: frontend
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "5273:80"
     depends_on:
       - backend
 
