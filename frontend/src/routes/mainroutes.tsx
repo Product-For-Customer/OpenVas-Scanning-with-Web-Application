@@ -33,6 +33,7 @@ const CalendarPage       = Loadable(lazy(() => import("../page/Calendar/index"))
 const FeedStatus         = Loadable(lazy(() => import("../page/FeedStatus/index")));
 const ExploitIntelligence = Loadable(lazy(() => import("../page/ExploitIntelligence/index")));
 const Discovery          = Loadable(lazy(() => import("../page/Discovery/index")));
+const Inventory          = Loadable(lazy(() => import("../page/Inventory/index")));
 const ScanApplication    = Loadable(lazy(() => import("../page/ScanApplication/index")));
 const ScanApplicationFindingDetail = Loadable(lazy(() => import("../page/ScanApplication/FindingDetail/index")));
 const ThreatConfig       = Loadable(lazy(() => import("../page/ThreatConfig/index")));
@@ -89,6 +90,7 @@ const ADMIN_CHILD_ROUTES: AdminRouteDef[] = [
   { path: "vulnerability-detail",                element: <VulnerabilityDetail />, category: "dashboard" },
   { path: "vulnerability-delta",                  element: <VulnerabilityDelta />, category: "dashboard" },
   { path: "remediation",                          element: <Remediation />, category: "dashboard" },
+  { path: "inventory",                            element: <Inventory />, category: "dashboard" },
   { path: "status-target-data",                  element: <StatusTargetData />, category: "dashboard" },
   { path: "host/:ip",                            element: <HostDetail />, category: "dashboard" },
 

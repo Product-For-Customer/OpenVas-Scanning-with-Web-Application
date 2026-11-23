@@ -1,4 +1,5 @@
 import { baseApi } from "./api";
+import type { DeviceInventoryDTO } from "./inventory";
 
 // ========================
 // DTOs
@@ -68,6 +69,7 @@ export type HostSummaryResponse = {
   sla_warning_count: number;
 
   vulnerabilities: HostVulnDetail[];
+  inventory_items?: DeviceInventoryDTO[];
 };
 
 export type SLABreachItem = {

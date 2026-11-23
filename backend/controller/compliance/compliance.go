@@ -3,9 +3,12 @@ package compliance
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Tawunchai/openvas/config"
+	"github.com/Tawunchai/openvas/controller/inventory"
+	"github.com/Tawunchai/openvas/entity"
 	"github.com/gin-gonic/gin"
 )
 
@@ -33,12 +36,19 @@ type FrameworkScore struct {
 	Controls     []ControlStatus `json:"controls"`
 }
 
+type FirmwareComplianceOverview struct {
+	Summary            inventory.InventorySummaryDTO `json:"summary"`
+	NonCompliantItems  []entity.AppDeviceInventory   `json:"non_compliant_items"`
+	AllItems           []entity.AppDeviceInventory   `json:"all_items"`
+}
+
 type ComplianceReport struct {
-	GeneratedAt  string           `json:"generated_at"`
-	Frameworks   []FrameworkScore `json:"frameworks"`
-	OverallScore int              `json:"overall_score"`
-	ScanCount    int              `json:"scan_count"`
-	LastScanDate string           `json:"last_scan_date"`
+	GeneratedAt        string                      `json:"generated_at"`
+	Frameworks         []FrameworkScore            `json:"frameworks"`
+	OverallScore       int                         `json:"overall_score"`
+	ScanCount          int                         `json:"scan_count"`
+	LastScanDate       string                      `json:"last_scan_date"`
+	FirmwareCompliance *FirmwareComplianceOverview `json:"firmware_compliance,omitempty"`
 }
 
 // ===========================
@@ -46,14 +56,19 @@ type ComplianceReport struct {
 // ===========================
 
 type vulnCounts struct {
-	Critical  int
-	High      int
-	Medium    int
-	Low       int
-	Total     int
-	KEVCount  int
-	ScanCount int
-	LastScan  string
+	Critical           int
+	High               int
+	Medium             int
+	Low                int
+	Total              int
+	KEVCount           int
+	ScanCount          int
+	LastScan           string
+	InvTotal           int
+	InvImmediate       int
+	InvCritical        int
+	InvEOL             int
+	InvNonCompliant    int
 }
 
 func getVulnCounts() vulnCounts {
@@ -119,6 +134,15 @@ func getVulnCounts() vulnCounts {
 		counts.LastScan = time.Unix(lastScanUnix, 0).Format("2006-01-02")
 	}
 
+	// Device & Firmware Inventory metrics
+	invSum := inventory.ComputeSummary()
+	counts.InvTotal = invSum.TotalItems
+	counts.InvImmediate = invSum.ImmediateCount
+	counts.InvCritical = invSum.CriticalCount
+	counts.InvEOL = invSum.EOLCount
+	counts.InvNonCompliant = invSum.ImmediateCount + invSum.CriticalCount
+	counts.KEVCount += invSum.KEVAffectedItems
+
 	return counts
 }
 
@@ -168,7 +192,15 @@ func buildPCIDSS(counts vulnCounts) FrameworkScore {
 			Framework:   "PCI_DSS",
 			Status:      buildStatus(counts.KEVCount, 0, 0),
 			Violations:  counts.KEVCount,
-			Detail:      intStr(counts.KEVCount) + " KEV vulnerabilities detected in scans.",
+			Detail:      intStr(counts.KEVCount) + " KEV vulnerabilities detected across scans and firmware inventory.",
+		},
+		{
+			ControlID:   "12.5.1",
+			ControlName: "Hardware & Firmware Inventory Compliance",
+			Framework:   "PCI_DSS",
+			Status:      buildStatus(counts.InvNonCompliant+counts.InvEOL, 0, 2),
+			Violations:  counts.InvNonCompliant + counts.InvEOL,
+			Detail:      intStr(counts.InvTotal) + " tracked inventory products (" + intStr(counts.InvNonCompliant) + " critical/immediate firmware patches, " + intStr(counts.InvEOL) + " EOL).",
 		},
 	}
 	return calcScore("PCI_DSS", "PCI DSS v4.0", controls)
@@ -180,9 +212,9 @@ func buildISO27001(counts vulnCounts) FrameworkScore {
 			ControlID:   "A.8.8",
 			ControlName: "Management of Technical Vulnerabilities",
 			Framework:   "ISO_27001",
-			Status:      buildStatus(counts.Critical+counts.High, 0, 10),
-			Violations:  counts.Critical + counts.High,
-			Detail:      intStr(counts.Critical+counts.High) + " critical/high vulnerabilities require remediation.",
+			Status:      buildStatus(counts.Critical+counts.High+counts.InvNonCompliant, 0, 10),
+			Violations:  counts.Critical + counts.High + counts.InvNonCompliant,
+			Detail:      intStr(counts.Critical+counts.High+counts.InvNonCompliant) + " critical/high or firmware vulnerabilities require remediation.",
 		},
 		{
 			ControlID:   "A.8.20",
@@ -191,6 +223,14 @@ func buildISO27001(counts vulnCounts) FrameworkScore {
 			Status:      buildStatus(counts.Critical, 0, 3),
 			Violations:  counts.Critical,
 			Detail:      intStr(counts.Critical) + " critical network vulnerabilities.",
+		},
+		{
+			ControlID:   "A.5.9",
+			ControlName: "Inventory of Information and Associated Assets",
+			Framework:   "ISO_27001",
+			Status:      buildStatus(counts.InvNonCompliant+counts.InvEOL, 0, 2),
+			Violations:  counts.InvNonCompliant + counts.InvEOL,
+			Detail:      intStr(counts.InvTotal) + " device/firmware inventory items tracked (" + intStr(counts.InvNonCompliant) + " urgent patches, " + intStr(counts.InvEOL) + " EOL).",
 		},
 		{
 			ControlID:   "A.5.37",
@@ -214,6 +254,14 @@ func buildISO27001(counts vulnCounts) FrameworkScore {
 
 func buildNISTCSF(counts vulnCounts) FrameworkScore {
 	controls := []ControlStatus{
+		{
+			ControlID:   "ID.AM-1",
+			ControlName: "Physical Devices & Firmware Inventory",
+			Framework:   "NIST_CSF",
+			Status:      buildStatus(counts.InvNonCompliant+counts.InvEOL, 0, 2),
+			Violations:  counts.InvNonCompliant + counts.InvEOL,
+			Detail:      intStr(counts.InvTotal) + " firmware/product assets tracked (" + intStr(counts.InvNonCompliant) + " requiring immediate/critical patch).",
+		},
 		{
 			ControlID:   "ID.RA-1",
 			ControlName: "Asset Vulnerabilities Identified",
@@ -261,6 +309,14 @@ func buildNISTCSF(counts vulnCounts) FrameworkScore {
 func buildCISControls(counts vulnCounts) FrameworkScore {
 	controls := []ControlStatus{
 		{
+			ControlID:   "CIS-2.1",
+			ControlName: "Establish and Maintain Software & Firmware Inventory",
+			Framework:   "CIS_CONTROLS",
+			Status:      buildStatus(counts.InvEOL, 0, 1),
+			Violations:  counts.InvEOL,
+			Detail:      intStr(counts.InvTotal) + " firmware/software inventory entries maintained (" + intStr(counts.InvEOL) + " end-of-life).",
+		},
+		{
 			ControlID:   "CIS-7.1",
 			ControlName: "Establish Vulnerability Management Process",
 			Framework:   "CIS_CONTROLS",
@@ -286,11 +342,11 @@ func buildCISControls(counts vulnCounts) FrameworkScore {
 		},
 		{
 			ControlID:   "CIS-7.5",
-			ControlName: "Use Automated Patch Management",
+			ControlName: "Use Automated Patch & Firmware Management",
 			Framework:   "CIS_CONTROLS",
-			Status:      buildStatus(counts.Critical, 0, 3),
-			Violations:  counts.Critical,
-			Detail:      intStr(counts.Critical) + " critical patches needed immediately.",
+			Status:      buildStatus(counts.Critical+counts.InvNonCompliant, 0, 3),
+			Violations:  counts.Critical + counts.InvNonCompliant,
+			Detail:      intStr(counts.Critical+counts.InvNonCompliant) + " critical or immediate firmware patches needed.",
 		},
 	}
 	return calcScore("CIS_CONTROLS", "CIS Controls v8", controls)
@@ -359,14 +415,44 @@ func GetComplianceReport(c *gin.Context) {
 	}
 
 	report := ComplianceReport{
-		GeneratedAt:  time.Now().Format(time.RFC3339),
-		Frameworks:   frameworks,
-		OverallScore: overallScore,
-		ScanCount:    counts.ScanCount,
-		LastScanDate: counts.LastScan,
+		GeneratedAt:        time.Now().Format(time.RFC3339),
+		Frameworks:         frameworks,
+		OverallScore:       overallScore,
+		ScanCount:          counts.ScanCount,
+		LastScanDate:       counts.LastScan,
+		FirmwareCompliance: buildFirmwareComplianceOverview(),
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": report})
+}
+
+func buildFirmwareComplianceOverview() *FirmwareComplianceOverview {
+	db := config.DB()
+	sum := inventory.ComputeSummary()
+	var allItems []entity.AppDeviceInventory
+	if db != nil {
+		db.Preload("Vulnerabilities").
+			Order("max_risk_score DESC, updated_at DESC").
+			Find(&allItems)
+	}
+	if allItems == nil {
+		allItems = []entity.AppDeviceInventory{}
+	}
+	nonCompliant := make([]entity.AppDeviceInventory, 0)
+	for _, it := range allItems {
+		if it.PatchUrgency != entity.UrgencyCompliant || it.IsEOL {
+			nonCompliant = append(nonCompliant, it)
+		}
+	}
+	return &FirmwareComplianceOverview{
+		Summary:           sum,
+		NonCompliantItems: nonCompliant,
+		AllItems:          allItems,
+	}
+}
+
+func GetFirmwareCompliance(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"data": buildFirmwareComplianceOverview()})
 }
 
 func GetComplianceViolations(c *gin.Context) {
@@ -453,6 +539,9 @@ func controlViolationKind(controlID string) string {
 	kevOnly := map[string]bool{
 		"BOD-22-01": true, "RS.RP-1": true,
 	}
+	invOnly := map[string]bool{
+		"12.5.1": true, "A.5.9": true, "ID.AM-1": true, "CIS-2.1": true,
+	}
 
 	if critHigh[controlID] {
 		return "crit_high"
@@ -462,6 +551,9 @@ func controlViolationKind(controlID string) string {
 	}
 	if kevOnly[controlID] {
 		return "kev"
+	}
+	if invOnly[controlID] {
+		return "inventory"
 	}
 	return ""
 }
@@ -636,6 +728,56 @@ LIMIT 200
 	return out
 }
 
+func queryVulnsInventory() []ViolationVulnDTO {
+	gdb := config.DB()
+	if gdb == nil {
+		return []ViolationVulnDTO{}
+	}
+	var items []entity.AppDeviceInventory
+	gdb.Preload("Vulnerabilities").Where("patch_urgency <> ? OR is_eol = ?", entity.UrgencyCompliant, true).Find(&items)
+	out := make([]ViolationVulnDTO, 0)
+	for _, it := range items {
+		ip := it.HostIP
+		if ip == "" {
+			ip = "Global Watchlist"
+		}
+		if len(it.Vulnerabilities) == 0 && it.IsEOL {
+			out = append(out, ViolationVulnDTO{
+				TaskID:            "inventory",
+				TaskName:          "Firmware Inventory",
+				IP:                ip,
+				VulnerabilityID:   it.CPE23URI,
+				VulnerabilityName: fmt.Sprintf("End-of-Life Product: %s %s v%s", it.Vendor, it.Product, it.Version),
+				Severity:          6.5,
+				SeverityLabel:     "Medium",
+				CVEList:           "",
+				Summary:           fmt.Sprintf("%s %s version %s has reached End-of-Life (EOL) and no longer receives vendor security updates.", it.Vendor, it.Product, it.Version),
+				Affected:          fmt.Sprintf("%s %s %s", it.Vendor, it.Product, it.Version),
+				Solution:          fmt.Sprintf("Upgrade to a supported release cycle (latest: %s).", it.LatestCycleVersion),
+				SolutionType:      "VendorFix",
+			})
+			continue
+		}
+		for _, v := range it.Vulnerabilities {
+			out = append(out, ViolationVulnDTO{
+				TaskID:            "inventory",
+				TaskName:          "Firmware Inventory (" + strings.ToUpper(v.UrgencyTier) + ")",
+				IP:                ip,
+				VulnerabilityID:   v.CVEID,
+				VulnerabilityName: fmt.Sprintf("[%s %s v%s] %s", it.Vendor, it.Product, it.Version, v.VulnName),
+				Severity:          v.CVSSScore,
+				SeverityLabel:     sevLabel(v.CVSSScore),
+				CVEList:           v.CVEID,
+				Summary:           v.Description,
+				Affected:          fmt.Sprintf("%s %s %s (%s)", it.Vendor, it.Product, it.Version, v.AffectedVersionRange),
+				Solution:          v.Solution,
+				SolutionType:      "VendorFix",
+			})
+		}
+	}
+	return out
+}
+
 func GetControlVulnerabilities(c *gin.Context) {
 	controlID := c.Query("control_id")
 	if controlID == "" {
@@ -648,11 +790,13 @@ func GetControlVulnerabilities(c *gin.Context) {
 	var vulns []ViolationVulnDTO
 	switch kind {
 	case "crit_high":
-		vulns = queryVulnsBySeverity(7.0)
+		vulns = append(queryVulnsBySeverity(7.0), queryVulnsInventory()...)
 	case "crit":
-		vulns = queryVulnsBySeverity(9.0)
+		vulns = append(queryVulnsBySeverity(9.0), queryVulnsInventory()...)
 	case "kev":
 		vulns = queryVulnsKEV()
+	case "inventory":
+		vulns = queryVulnsInventory()
 	default:
 		vulns = []ViolationVulnDTO{}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/Tawunchai/openvas/controller/feedschedule"
 	"github.com/Tawunchai/openvas/controller/gmp"
 	"github.com/Tawunchai/openvas/controller/host"
+	"github.com/Tawunchai/openvas/controller/inventory"
 	"github.com/Tawunchai/openvas/controller/line"
 	"github.com/Tawunchai/openvas/controller/location"
 	"github.com/Tawunchai/openvas/controller/otp"
@@ -58,6 +59,7 @@ func main() {
 	go threat.StartExploitIntelScheduler() // เริ่ม scheduler ซิงค์ Exploit-DB/Metasploit intel ทุกวัน
 	go risk.StartEPSSSyncScheduler()
 	go remediation.StartRemediationSyncScheduler() // เริ่ม closed-loop remediation sync (auto-open/verify/reopen)
+	go inventory.StartInventorySyncScheduler()     // เริ่ม device & firmware inventory sync + patch urgency evaluation
 	go schedule.StartAutoScanScheduler()           // เริ่ม auto scan scheduler ตรวจทุก 1 นาที
 	go feedschedule.StartFeedUpdateScheduler()     // เริ่ม feed update scheduler ที่ config ได้
 	go report.StartReportCleanupScheduler()        // ลบไฟล์ PDF ที่ generate ไว้ชั่วคราวเมื่อเก่าเกินไป
@@ -354,6 +356,18 @@ func main() {
 		authorized.GET("/compliance/report", compliance.GetComplianceReport)
 		authorized.GET("/compliance/violations", compliance.GetComplianceViolations)
 		authorized.GET("/compliance/control-vulns", compliance.GetControlVulnerabilities)
+		authorized.GET("/compliance/firmware", compliance.GetFirmwareCompliance)
+
+		// ===== Device & Firmware Inventory (Patch Urgency & Compliance) =====
+		authorized.GET("/inventory/summary", inventory.GetInventorySummary)
+		authorized.GET("/inventory/catalog", inventory.GetProductCatalog)
+		authorized.GET("/inventory/devices", inventory.ListInventoryDevices)
+		authorized.POST("/inventory/devices", inventory.CreateInventoryDevice)
+		authorized.PATCH("/inventory/devices/:id", inventory.UpdateInventoryDevice)
+		authorized.DELETE("/inventory/devices/:id", inventory.DeleteInventoryDevice)
+		authorized.POST("/inventory/import", inventory.BulkImportInventory)
+		authorized.POST("/inventory/sync-openvas", inventory.TriggerOpenVASSync)
+		authorized.POST("/inventory/evaluate", inventory.TriggerReevaluateAll)
 
 		// ===== Send PDF to Email / LINE =====
 		// Both are interactive admin actions from the Report page (never called

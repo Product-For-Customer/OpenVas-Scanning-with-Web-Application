@@ -40,6 +40,16 @@ var RouteCategory = map[string]string{
 	"/compliance/report":        "dashboard",
 	"/compliance/violations":    "dashboard",
 	"/compliance/control-vulns": "dashboard",
+	"/compliance/firmware":      "dashboard",
+
+	// ── Device & Firmware Inventory (Patch Urgency & Compliance) ───────────
+	"/inventory/summary":      "dashboard",
+	"/inventory/catalog":      "dashboard",
+	"/inventory/devices":      "dashboard",
+	"/inventory/devices/:id":  "dashboard",
+	"/inventory/import":       "dashboard",
+	"/inventory/sync-openvas": "dashboard",
+	"/inventory/evaluate":     "dashboard",
 
 	// ── Closed-Loop Remediation (auto-opened from scan findings; view =
 	//    dashboard.view, workflow changes = dashboard.manage) ──────────────

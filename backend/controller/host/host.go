@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tawunchai/openvas/config"
+	"github.com/Tawunchai/openvas/controller/inventory"
 	"github.com/Tawunchai/openvas/controller/setting"
 	"github.com/Tawunchai/openvas/entity"
 	"github.com/Tawunchai/openvas/services"
@@ -80,7 +81,8 @@ type HostSummaryResponse struct {
 	SLABreachCount  int `json:"sla_breach_count"`
 	SLAWarningCount int `json:"sla_warning_count"`
 
-	Vulnerabilities []HostVulnDetail `json:"vulnerabilities"`
+	Vulnerabilities []HostVulnDetail            `json:"vulnerabilities"`
+	InventoryItems  []entity.AppDeviceInventory `json:"inventory_items"`
 }
 
 // ========================
@@ -285,7 +287,8 @@ ORDER BY va.severity DESC, va.vuln_name
 		return
 	}
 
-	if len(rows) == 0 {
+	invItems := inventory.ListByHostIP(ip)
+	if len(rows) == 0 && len(invItems) == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "no scan data found for host " + ip})
 		return
 	}
@@ -340,10 +343,16 @@ ORDER BY va.severity DESC, va.vuln_name
 	}
 
 	// Build response
+	taskName := ""
+	scannedAt := ""
+	if len(rows) > 0 {
+		taskName = rows[0].TaskName
+		scannedAt = rows[0].ScannedAt
+	}
 	resp := HostSummaryResponse{
 		HostIP:    ip,
-		TaskName:  rows[0].TaskName,
-		ScannedAt: rows[0].ScannedAt,
+		TaskName:  taskName,
+		ScannedAt: scannedAt,
 		Asset: HostAssetInfo{
 			Criticality:      critLabel,
 			CriticalityScore: critScore,
@@ -357,6 +366,7 @@ ORDER BY va.severity DESC, va.vuln_name
 		KEVItems:        make([]KEVHitItem, 0),
 		TopEPSS:         make([]EPSSHitItem, 0),
 		Vulnerabilities: make([]HostVulnDetail, 0),
+		InventoryItems:  invItems,
 	}
 
 	kevSeen := make(map[string]bool)

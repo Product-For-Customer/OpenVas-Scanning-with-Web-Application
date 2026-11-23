@@ -14,6 +14,9 @@ import {
   FiActivity,
   FiEdit2,
   FiX,
+  FiCpu,
+  FiPlus,
+  FiArrowRight,
 } from "react-icons/fi";
 import {
   GetHostSummary,
@@ -22,6 +25,13 @@ import {
   type SLABreachItem,
   GetSLABreaches,
 } from "../../services/host";
+import {
+  GetProductCatalog,
+  type DeviceInventoryDTO,
+  type ProductCatalogItemDTO,
+} from "../../services/inventory";
+import { InventoryFormModal } from "../Inventory";
+import { useStateContext } from "../../contexts/ProviderContext";
 import {
   UpsertHostCriticality,
   type AssetCriticalityInput,
@@ -492,15 +502,20 @@ const EditAssetCriticalityModal: React.FC<{
 export default function HostDetail() {
   const { t } = useLanguage();
   const { can } = useAuth();
+  const { currentColor } = useStateContext();
   const { ip } = useParams<{ ip: string }>();
   const navigate = useNavigate();
 
   const [data, setData] = useState<HostSummaryResponse | null>(null);
   const [slaBreaches, setSlaBreaches] = useState<SLABreachItem[]>([]);
+  const [catalog, setCatalog] = useState<ProductCatalogItemDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editAssetOpen, setEditAssetOpen] = useState(false);
+  const [invModalOpen, setInvModalOpen] = useState(false);
+  const [editInvItem, setEditInvItem] = useState<DeviceInventoryDTO | null>(null);
   const canManageAsset = can("dashboard", "manage");
+  const accentGrad = `linear-gradient(135deg, ${currentColor}, color-mix(in srgb, ${currentColor} 65%, #a855f7))`;
 
   useEffect(() => {
     if (!ip) {
@@ -515,7 +530,7 @@ export default function HostDetail() {
     setLoading(true);
     setError(null);
 
-    Promise.all([GetHostSummary(ip), GetSLABreaches()]).then(([summary, sla]) => {
+    Promise.all([GetHostSummary(ip), GetSLABreaches(), GetProductCatalog()]).then(([summary, sla, cat]) => {
       // Guards against a slower request for a previous ip (e.g. rapid
       // back/forward navigation between two host pages) resolving after a
       // newer one and overwriting it with stale data.
@@ -528,6 +543,7 @@ export default function HostDetail() {
       if (sla?.data) {
         setSlaBreaches(sla.data.filter((s) => s.host_ip === ip));
       }
+      setCatalog(cat);
       setLoading(false);
     });
 
@@ -785,6 +801,114 @@ export default function HostDetail() {
         </div>
       )}
 
+      {/* ── Installed Firmware & Product Inventory Section ── */}
+      <div className="rounded-xl border border-gray-100 bg-white p-5 dark:border-white/8 dark:bg-white/4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-white/80">
+            <FiCpu className="text-blue-500" />
+            Installed Firmware & Product Inventory ({(data.inventory_items ?? []).length})
+          </h3>
+          {canManageAsset && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditInvItem(null);
+                setInvModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 transition hover:bg-blue-100 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
+            >
+              <FiPlus /> Register Firmware / Product
+            </button>
+          )}
+        </div>
+
+        {(data.inventory_items ?? []).length === 0 ? (
+          <p className="text-xs text-gray-400 dark:text-white/35">
+            No firmware or product versions registered for this host yet. Click "Register Firmware / Product" to track firewall/switch/OS firmware and evaluate CVE & patch urgency.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-white/8">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-gray-100 bg-gray-50 text-gray-500 dark:border-white/8 dark:bg-white/3 dark:text-white/40">
+                  <th className="px-3.5 py-2.5">Type</th>
+                  <th className="px-3.5 py-2.5">Vendor & Product</th>
+                  <th className="px-3.5 py-2.5">Installed Version</th>
+                  <th className="px-3.5 py-2.5">Target Fix</th>
+                  <th className="px-3.5 py-2.5">CVEs / KEV / EOL</th>
+                  <th className="px-3.5 py-2.5">Patch Urgency</th>
+                  <th className="px-3.5 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50 dark:divide-white/6">
+                {(data.inventory_items ?? []).map((inv) => (
+                  <tr key={inv.id} className="hover:bg-gray-50/70 dark:hover:bg-white/3">
+                    <td className="px-3.5 py-2.5 uppercase text-gray-500">{inv.component_type}</td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="font-semibold capitalize text-gray-800 dark:text-white/90">
+                        {inv.vendor.replace(/_/g, " ")} · {inv.product.replace(/_/g, " ")}
+                      </div>
+                      <div className="font-mono text-[10px] text-gray-400">{inv.cpe23_uri}</div>
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono font-bold text-gray-800 dark:text-white/90">
+                      {inv.version ? `v${inv.version}` : <span className="font-sans text-[11px] font-normal text-gray-400">Unknown</span>}
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      {inv.target_fix_version ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-mono font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          <FiArrowRight /> v{inv.target_fix_version}+
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span>{inv.vuln_count} CVEs</span>
+                        {inv.kev_count > 0 && (
+                          <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {inv.kev_count} KEV
+                          </span>
+                        )}
+                        {inv.is_eol && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                            EOL
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <span className="font-bold uppercase text-gray-800 dark:text-white/85">
+                        {inv.patch_urgency}
+                      </span>
+                      {inv.patch_due_date && (
+                        <span className="ml-1.5 text-[10.5px] text-gray-400">
+                          (Due {new Date(inv.patch_due_date).toLocaleDateString("en-GB")})
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right">
+                      {canManageAsset && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditInvItem(inv);
+                            setInvModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50 dark:border-white/10 dark:text-white/70"
+                        >
+                          <FiEdit2 className="text-[10px]" /> Update Version
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* ── Full vulnerability table ── */}
       <div className="rounded-xl border border-gray-100 bg-white p-5 dark:border-white/8 dark:bg-white/4">
         <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-white/80">
@@ -805,6 +929,29 @@ export default function HostDetail() {
           onSaved={(asset) => {
             setData((prev) => (prev ? { ...prev, asset } : prev));
             setEditAssetOpen(false);
+          }}
+        />
+      )}
+
+      {invModalOpen && (
+        <InventoryFormModal
+          initial={editInvItem}
+          defaultHostIP={data.host_ip}
+          catalog={catalog}
+          currentColor={currentColor}
+          accentGrad={accentGrad}
+          onClose={() => {
+            setInvModalOpen(false);
+            setEditInvItem(null);
+          }}
+          onSaved={() => {
+            setInvModalOpen(false);
+            setEditInvItem(null);
+            if (ip) {
+              void GetHostSummary(ip).then((summary) => {
+                if (summary) setData(summary);
+              });
+            }
           }}
         />
       )}

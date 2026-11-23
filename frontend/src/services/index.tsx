@@ -9,6 +9,7 @@ export * from "./remediation";
 export * from "./schedule";
 export * from "./setting";
 export * from "./auditlog";
+export * from "./inventory";
 import { apiUrl, installMaintenanceInterceptor } from "./api";
 
 // =======================

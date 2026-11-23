@@ -1,5 +1,6 @@
 import axios from "axios";
 import { apiUrl, installMaintenanceInterceptor } from "./api";
+import type { DeviceInventoryDTO, InventorySummaryDTO } from "./inventory";
 
 const complianceApi = axios.create({
   baseURL: apiUrl,
@@ -30,12 +31,19 @@ export type FrameworkScore = {
   controls: ControlStatus[];
 };
 
+export type FirmwareComplianceOverview = {
+  summary: InventorySummaryDTO;
+  non_compliant_items: DeviceInventoryDTO[];
+  all_items: DeviceInventoryDTO[];
+};
+
 export type ComplianceReportDTO = {
   generated_at: string;
   frameworks: FrameworkScore[];
   overall_score: number;
   scan_count: number;
   last_scan_date: string;
+  firmware_compliance?: FirmwareComplianceOverview;
 };
 
 export const GetComplianceReport = async (): Promise<ComplianceReportDTO | null> => {

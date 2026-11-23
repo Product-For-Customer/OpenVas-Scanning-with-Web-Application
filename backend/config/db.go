@@ -114,6 +114,9 @@ func SetupDatabase() {
 		&entity.AppRemediationNote{},
 		&entity.AppCopilotSession{},
 		&entity.AppCopilotMessage{},
+		&entity.AppDeviceInventory{},
+		&entity.AppInventoryVulnerability{},
+		&entity.AppCPEMatchCache{},
 	)
 	if err != nil {
 		log.Fatalf("❌ AutoMigrate failed: %v", err)
