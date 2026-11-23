@@ -63,7 +63,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       elements.push(
         <div
           key={`table-${key}`}
-          className="my-3 min-w-0 max-w-full divide-y divide-white/10 rounded-xl bg-black/10"
+          className="my-3 min-w-0 max-w-full divide-y divide-slate-200/80 dark:divide-white/10 rounded-xl border border-slate-200/70 bg-slate-50/80 dark:border-white/10 dark:bg-black/20"
         >
           {bodyRows.map((row, ri) => {
             const hasLabelValuePair = row.length > 1;
@@ -73,18 +73,18 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
             return (
               <div
                 key={`row-${ri}`}
-                className="min-w-0 px-3 py-2"
+                className="min-w-0 px-3.5 py-2.5"
               >
-                <div className="break-words text-[10.5px] font-semibold text-indigo-200 [overflow-wrap:anywhere]">
+                <div className="break-words text-[12px] font-bold text-indigo-700 dark:text-indigo-200 [overflow-wrap:anywhere]">
                   {renderInlineMarkdown(label)}
                 </div>
-                <div className="mt-1 min-w-0 space-y-1 text-[12.5px] leading-relaxed text-slate-100 [overflow-wrap:anywhere]">
+                <div className="mt-1 min-w-0 space-y-1 text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-100 [overflow-wrap:anywhere]">
                   {values.map((value, ci) => {
                     const columnLabel = headerRow[ci + 1];
                     return (
                       <div key={`value-${ci}`} className="min-w-0 break-words [overflow-wrap:anywhere]">
                         {columnLabel && !/^(ค่า|value|รายละเอียด|details?)$/i.test(columnLabel) && (
-                          <span className="mr-1 text-slate-400">{renderInlineMarkdown(columnLabel)}:</span>
+                          <span className="mr-1 font-medium text-slate-500 dark:text-slate-400">{renderInlineMarkdown(columnLabel)}:</span>
                         )}
                         {renderInlineMarkdown(value)}
                       </div>
@@ -114,10 +114,10 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
           elements.push(
             <div
               key={`code-${idx}`}
-              className="my-3 overflow-x-auto rounded-2xl border border-white/15 bg-black/60 p-4 font-mono text-[12px] text-emerald-300 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] backdrop-blur-md"
+              className="my-3 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-900 p-4 font-mono text-[13px] text-emerald-300 dark:border-white/15 dark:bg-black/60 shadow-inner"
             >
               {codeBlockLang && (
-                <div className="mb-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider text-slate-300 border border-white/10">
+                <div className="mb-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[10.5px] uppercase font-bold tracking-wider text-slate-300 border border-white/10">
                   {codeBlockLang}
                 </div>
               )}
@@ -148,7 +148,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       // Headings
       if (line.startsWith("### ")) {
         elements.push(
-          <h4 key={idx} className="mt-3 mb-1.5 text-sm font-bold text-white tracking-wide">
+          <h4 key={idx} className="mt-3 mb-1.5 text-[15px] font-bold text-slate-900 dark:text-white tracking-wide">
             {renderInlineMarkdown(line.replace("### ", ""))}
           </h4>
         );
@@ -156,7 +156,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       }
       if (line.startsWith("## ")) {
         elements.push(
-          <h3 key={idx} className="mt-3.5 mb-2 text-base font-bold text-indigo-300 tracking-wide">
+          <h3 key={idx} className="mt-3.5 mb-2 text-[16px] font-bold text-indigo-700 dark:text-indigo-300 tracking-wide">
             {renderInlineMarkdown(line.replace("## ", ""))}
           </h3>
         );
@@ -164,7 +164,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       }
       if (line.startsWith("# ")) {
         elements.push(
-          <h2 key={idx} className="mt-4 mb-2 text-lg font-bold text-white tracking-wide">
+          <h2 key={idx} className="mt-4 mb-2 text-[17.5px] font-bold text-slate-900 dark:text-white tracking-wide">
             {renderInlineMarkdown(line.replace("# ", ""))}
           </h2>
         );
@@ -176,7 +176,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         elements.push(
           <blockquote
             key={idx}
-            className="my-2 border-l-2 border-indigo-400 pl-3 italic text-slate-300 text-[13px]"
+            className="my-2 border-l-2 border-indigo-400 pl-3 italic text-slate-600 dark:text-slate-300 text-[13.5px]"
           >
             {renderInlineMarkdown(line.trim().replace(/^>\s*/, ""))}
           </blockquote>
@@ -188,7 +188,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       if (/^\d+\.\s+/.test(line.trim())) {
         const itemText = line.trim().replace(/^\d+\.\s+/, "");
         elements.push(
-          <li key={idx} className="ml-5 list-decimal text-slate-100 my-1 leading-relaxed pl-0.5">
+          <li key={idx} className="ml-5 list-decimal text-slate-800 dark:text-slate-100 my-1 leading-relaxed pl-0.5">
             {renderInlineMarkdown(itemText)}
           </li>
         );
@@ -199,7 +199,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
         const bulletText = line.trim().replace(/^[-*]\s+/, "");
         elements.push(
-          <li key={idx} className="ml-5 list-disc text-slate-100 my-1 leading-relaxed pl-0.5">
+          <li key={idx} className="ml-5 list-disc text-slate-800 dark:text-slate-100 my-1 leading-relaxed pl-0.5">
             {renderInlineMarkdown(bulletText)}
           </li>
         );
@@ -217,7 +217,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         elements.push(
           <div
             key={idx}
-            className="my-2.5 rounded-2xl border border-amber-400/30 bg-amber-950/25 px-4 py-3 text-[12.5px] leading-relaxed text-amber-200 shadow-[0_4px_20px_rgba(245,158,11,0.12)] backdrop-blur-md"
+            className="my-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 text-amber-800 dark:border-amber-400/30 dark:bg-amber-950/25 px-4 py-3 text-[13.5px] leading-relaxed dark:text-amber-200 shadow-2xs"
           >
             {renderInlineMarkdown(line)}
           </div>
@@ -227,7 +227,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
 
       // Normal paragraph
       elements.push(
-        <p key={idx} className="text-slate-100 leading-relaxed my-1 font-normal tracking-[0.01em]">
+        <p key={idx} className="text-slate-800 dark:text-slate-100 leading-relaxed my-1 font-normal tracking-[0.01em]">
           {renderInlineMarkdown(line)}
         </p>
       );
@@ -241,7 +241,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
       elements.push(
         <div
           key="code-unfinished"
-          className="my-3 overflow-x-auto rounded-2xl border border-white/15 bg-black/60 p-4 font-mono text-[12px] text-emerald-300 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] backdrop-blur-md"
+          className="my-3 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-900 p-4 font-mono text-[13px] text-emerald-300 dark:border-white/15 dark:bg-black/60 shadow-inner"
         >
           <pre className="whitespace-pre-wrap leading-relaxed">{codeBlockLines.join("\n")}</pre>
         </div>
@@ -256,7 +256,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
     return parts.map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) {
         return (
-          <strong key={i} className="font-semibold text-white tracking-wide">
+          <strong key={i} className="font-bold text-slate-900 dark:text-white tracking-wide">
             {part.slice(2, -2)}
           </strong>
         );
@@ -265,7 +265,7 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
         return (
           <code
             key={i}
-            className="rounded-md bg-white/10 px-1.5 py-0.5 text-[12px] font-mono text-indigo-200 border border-white/15 font-medium backdrop-blur-sm"
+            className="rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-white/10 px-1.5 py-0.5 text-[13px] font-mono dark:text-indigo-200 dark:border-white/15 font-semibold"
           >
             {part.slice(1, -1)}
           </code>
@@ -276,10 +276,10 @@ export const TypewriterText: React.FC<Props> = ({ content, isStreaming }) => {
   };
 
   return (
-    <div className="w-full min-w-0 max-w-full break-words text-[13.5px] text-slate-100 selection:bg-indigo-500/40 selection:text-white leading-[1.7] [overflow-wrap:anywhere]">
+    <div className="w-full min-w-0 max-w-full break-words text-[14px] text-slate-800 dark:text-slate-100 selection:bg-indigo-500/30 leading-[1.72] [overflow-wrap:anywhere]">
       {renderFormattedText(content)}
       {isStreaming && (
-        <span className="inline-block h-4 w-2 ml-1 align-middle bg-indigo-400 animate-pulse rounded-sm" />
+        <span className="inline-block h-4 w-2 ml-1 align-middle bg-indigo-500 dark:bg-indigo-400 animate-pulse rounded-sm" />
       )}
     </div>
   );

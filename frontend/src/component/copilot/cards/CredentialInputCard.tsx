@@ -58,15 +58,15 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
 
   if (savedCred) {
     return (
-      <div className="my-3 rounded-2xl border border-emerald-400/30 bg-emerald-950/25 p-4 text-emerald-100 shadow-[0_8px_32px_rgba(16,185,129,0.15)] backdrop-blur-xl">
-        <div className="flex items-center gap-2.5 font-semibold text-emerald-300">
+      <div className="my-3 rounded-2xl border border-emerald-200 dark:border-emerald-400/30 bg-emerald-50/90 dark:bg-emerald-950/25 p-4 text-emerald-900 dark:text-emerald-100 shadow-sm backdrop-blur-xl">
+        <div className="flex items-center gap-2.5 font-bold text-[13.5px] text-emerald-700 dark:text-emerald-300">
           <FiCheckCircle className="text-xl shrink-0" />
           <span>บันทึก Credential แบบ Zero-Knowledge เรียบร้อยแล้ว</span>
         </div>
-        <div className="mt-2 text-xs text-emerald-200/90 space-y-1">
-          <div><span className="opacity-70">ชื่อ:</span> {savedCred.name}</div>
-          <div><span className="opacity-70">ID:</span> <code className="bg-emerald-900/40 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[11px] font-mono">{savedCred.id}</code></div>
-          <div className="text-[11px] text-emerald-300 font-mono mt-1.5 flex items-center gap-1.5">
+        <div className="mt-2.5 text-[12.5px] text-emerald-800 dark:text-emerald-200/90 space-y-1.5">
+          <div><span className="opacity-75">ชื่อ:</span> <strong>{savedCred.name}</strong></div>
+          <div><span className="opacity-75">ID:</span> <code className="bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-300 dark:border-emerald-500/20 px-1.5 py-0.5 rounded text-[11.5px] font-mono">{savedCred.id}</code></div>
+          <div className="text-[11.5px] text-emerald-700 dark:text-emerald-300 font-mono mt-1.5 flex items-center gap-1.5">
             <FiLock className="text-xs" /> รหัสผ่านถูกเข้ารหัสลง OpenVAS ภายในโฮสต์นี้โดยตรง ไม่ผ่าน Cloud AI 100%
           </div>
         </div>
@@ -75,38 +75,38 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-2xl border border-blue-400/30 bg-gradient-to-b from-blue-950/30 via-slate-900/60 to-slate-950/80 shadow-[0_8px_32px_rgba(59,130,246,0.18)] backdrop-blur-xl relative">
+    <div className="my-3 overflow-hidden rounded-2xl border border-sky-200 dark:border-blue-400/30 bg-white dark:bg-gradient-to-b dark:from-blue-950/30 dark:via-slate-900/60 dark:to-slate-950/80 shadow-md dark:shadow-[0_8px_32px_rgba(59,130,246,0.18)] backdrop-blur-xl relative">
       {/* Specular accent line */}
-      <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
+      <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-sky-300 via-indigo-300 to-emerald-300 dark:from-transparent dark:via-blue-400/40 dark:to-transparent" />
 
       {/* Header Banner */}
-      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-300">
-          <FiShield className="text-sm text-blue-400" />
+      <div className="flex items-center justify-between border-b border-sky-100 dark:border-white/10 bg-sky-50/70 dark:bg-white/[0.04] px-4 py-3 backdrop-blur-md">
+        <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-sky-700 dark:text-blue-300">
+          <FiShield className="text-sm text-sky-600 dark:text-blue-400" />
           <span>Zero-Knowledge Credential Vault</span>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2.5 py-0.5 text-[10px] font-medium text-blue-200 border border-blue-400/30 backdrop-blur-sm">
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-blue-200 border border-sky-200 dark:border-blue-400/30">
           <FiLock className="text-[10px]" /> Local Only
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 space-y-3.5 text-xs">
+      <form onSubmit={handleSubmit} className="p-4 space-y-3.5 text-[13px]">
         <div>
-          <div className="font-semibold text-white text-[13px]">{data.title}</div>
-          <p className="mt-1 text-[11px] text-slate-300/90 leading-relaxed">
+          <div className="font-bold text-slate-800 dark:text-white text-[14px]">{data.title}</div>
+          <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-300/90 leading-relaxed">
             {data.description || "รหัสผ่านจะถูกส่งตรงไปยังเซิร์ฟเวอร์ OpenVAS ภายในเพื่อบันทึก และจะไม่ส่งไปยัง Cloud LLM เด็ดขาด"}
           </p>
         </div>
 
         {/* Type Tabs */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.04] p-1 border border-white/10 backdrop-blur-md">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-white/[0.04] p-1 border border-slate-200/80 dark:border-white/10">
           <button
             type="button"
             onClick={() => setCredType("up")}
-            className={`rounded-lg py-1.5 text-center text-[11px] font-medium transition-all ${
+            className={`rounded-lg py-1.5 text-center text-[12px] font-semibold transition-all ${
               credType === "up"
-                ? "bg-gradient-to-r from-blue-600/90 to-indigo-600/90 text-white shadow-md border border-white/20"
-                : "text-slate-300 hover:text-white"
+                ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             Username & Password
@@ -114,10 +114,10 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
           <button
             type="button"
             onClick={() => setCredType("usk")}
-            className={`rounded-lg py-1.5 text-center text-[11px] font-medium transition-all ${
+            className={`rounded-lg py-1.5 text-center text-[12px] font-semibold transition-all ${
               credType === "usk"
-                ? "bg-gradient-to-r from-blue-600/90 to-indigo-600/90 text-white shadow-md border border-white/20"
-                : "text-slate-300 hover:text-white"
+                ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             SSH Private Key
@@ -126,14 +126,14 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
 
         {/* Credential Name */}
         <div>
-          <label className="block text-[11px] font-medium text-slate-200 mb-1">
+          <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
             ชื่อ Credential อ้างอิง
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:border-blue-400/60 focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-blue-400/25 transition backdrop-blur-md"
+            className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/[0.08] px-3.5 py-2 text-[13px] text-slate-800 dark:text-white placeholder-slate-400 focus:border-sky-400 focus:bg-white dark:focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-sky-400/25 transition"
             placeholder="เช่น ssh-prod-server"
             required
           />
@@ -141,7 +141,7 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
 
         {/* Username */}
         <div>
-          <label className="block text-[11px] font-medium text-slate-200 mb-1">
+          <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
             Username / Login
           </label>
           <div className="relative">
@@ -152,7 +152,7 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
               type="text"
               value={login}
               onChange={(e) => setLogin(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] pl-9 pr-3.5 py-2 text-xs text-white placeholder-slate-400 focus:border-blue-400/60 focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-blue-400/25 transition backdrop-blur-md"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/[0.08] pl-9 pr-3.5 py-2 text-[13px] text-slate-800 dark:text-white placeholder-slate-400 focus:border-sky-400 focus:bg-white dark:focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-sky-400/25 transition"
               placeholder="root, admin หรือ scanuser"
               required
             />
@@ -162,7 +162,7 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
         {/* Password or Private Key */}
         {credType === "up" ? (
           <div>
-            <label className="block text-[11px] font-medium text-slate-200 mb-1">
+            <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
               รหัสผ่าน (Password)
             </label>
             <div className="relative">
@@ -173,29 +173,29 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] pl-9 pr-10 py-2 text-xs text-white placeholder-slate-400 focus:border-blue-400/60 focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-blue-400/25 transition font-mono backdrop-blur-md"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/[0.08] pl-9 pr-10 py-2 text-[13px] text-slate-800 dark:text-white placeholder-slate-400 focus:border-sky-400 focus:bg-white dark:focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-sky-400/25 transition font-mono"
                 placeholder="••••••••••••"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-white transition"
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-700 dark:hover:text-white transition"
               >
-                {showPassword ? <FiEyeOff className="text-xs" /> : <FiEye className="text-xs" />}
+                {showPassword ? <FiEyeOff className="text-sm" /> : <FiEye className="text-sm" />}
               </button>
             </div>
           </div>
         ) : (
           <div>
-            <label className="block text-[11px] font-medium text-slate-200 mb-1">
+            <label className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
               SSH Private Key (PEM format)
             </label>
             <textarea
               rows={4}
               value={privateKey}
               onChange={(e) => setPrivateKey(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.08] p-3 text-[11px] text-white font-mono placeholder-slate-500 focus:border-blue-400/60 focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-blue-400/25 transition backdrop-blur-md"
+              className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/[0.08] p-3 text-[12px] text-slate-800 dark:text-white font-mono placeholder-slate-400 focus:border-sky-400 focus:bg-white dark:focus:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-sky-400/25 transition"
               placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."
               required
             />
@@ -203,8 +203,8 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
         )}
 
         {error && (
-          <div className="flex items-center gap-2 rounded-xl bg-red-950/40 border border-red-500/30 p-2.5 text-[11px] text-red-200 backdrop-blur-sm">
-            <FiAlertCircle className="shrink-0 text-sm text-red-400" />
+          <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-red-950/40 border border-rose-200 dark:border-red-500/30 p-2.5 text-[12px] text-rose-700 dark:text-red-200">
+            <FiAlertCircle className="shrink-0 text-sm text-rose-500 dark:text-red-400" />
             <span>{error}</span>
           </div>
         )}
@@ -214,7 +214,7 @@ export const CredentialInputCard: React.FC<Props> = ({ data, onSuccess }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_4px_20px_rgba(59,130,246,0.4)] border border-white/20 hover:from-blue-400 hover:to-indigo-500 hover:shadow-[0_4px_28px_rgba(59,130,246,0.6)] focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-md hover:from-sky-600 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:opacity-50 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
           >
             {loading ? (
               <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-solid border-white border-r-transparent" />

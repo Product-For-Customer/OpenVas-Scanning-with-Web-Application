@@ -81,8 +81,9 @@ const mapCardToTask = (card: { type: string; data: any }): ScanStatusCardData | 
 };
 
 export const CopilotDrawer: React.FC = () => {
-  const { themeSettings, setThemeSettings } = useStateContext();
+  const { themeSettings, setThemeSettings, currentColor } = useStateContext();
   const { user, can } = useAuth();
+  const accentGrad = `linear-gradient(135deg, ${currentColor}, color-mix(in srgb, ${currentColor} 65%, #a855f7))`;
   const canViewScans = can("threat_intel", "view");
   const [isOpen, setIsOpen] = useState(false);
   const [unreadScans, setUnreadScans] = useState(0);
@@ -855,7 +856,7 @@ export const CopilotDrawer: React.FC = () => {
 
   return (
     <>
-      {/* Floating Trigger Button - Frosted Glass Orb */}
+      {/* Floating Trigger Button - Pastel / Theme-synced Orb */}
       <AnimatePresence>
         {!isOpen && (
           <motion.button
@@ -867,34 +868,38 @@ export const CopilotDrawer: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsOpen(true)}
-            className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-indigo-600/70 hover:bg-indigo-600/90 backdrop-blur-xl px-4 py-3 text-white shadow-[0_8px_32px_rgba(99,102,241,0.35)] hover:shadow-[0_8px_32px_rgba(99,102,241,0.55)] border border-white/25 transition-colors group"
+            style={{
+              background: accentGrad,
+              boxShadow: `0 10px 28px -6px ${currentColor}65`,
+            }}
+            className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full px-4 py-3 text-white border border-white/30 transition-all group"
           >
             {unreadScans > 0 && (
-              <span role="status" aria-live="polite" className="absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-xl border border-emerald-400/30 bg-slate-900 px-3 py-2 text-xs font-medium text-emerald-100 shadow-lg">
+              <span role="status" aria-live="polite" className="absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-[12.5px] font-semibold text-emerald-700 shadow-lg dark:border-emerald-500/30 dark:bg-slate-900 dark:text-emerald-200">
                 มีสแกนสิ้นสุดแล้ว {unreadScans} งาน · เปิดดู
               </span>
             )}
-            <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+            <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm border border-white/25">
               <FiCpu className="text-sm group-hover:rotate-12 transition-transform duration-300" />
               <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
               </span>
             </div>
-            <span className="text-xs font-semibold tracking-wide">AI Copilot</span>
+            <span className="text-[13px] font-bold tracking-wide">AI Copilot</span>
             {unreadScans > 0 && (
-              <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-slate-950" aria-label={`${unreadScans} scan notifications`}>
+              <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[11px] font-bold text-slate-950" aria-label={`${unreadScans} scan notifications`}>
                 {unreadScans > 9 ? "9+" : unreadScans}
               </span>
             )}
-            <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-indigo-100 border border-white/15 hidden sm:inline-block">
+            <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-[10.5px] text-white border border-white/20 hidden sm:inline-block">
               Ctrl+Space
             </span>
           </motion.button>
         )}
       </AnimatePresence>
 
-      {/* Slide-in Copilot Drawer - Premium Glassmorphic Sheet */}
+      {/* Slide-in Copilot Drawer - Adaptive Light/Dark & Pastel Theme Sheet */}
       <AnimatePresence>
         {isOpen && (
           <>
@@ -904,7 +909,7 @@ export const CopilotDrawer: React.FC = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-all sm:hidden"
+              className="fixed inset-0 z-40 bg-slate-900/25 dark:bg-black/45 backdrop-blur-xs transition-all sm:hidden"
             />
 
             <motion.div
@@ -914,32 +919,43 @@ export const CopilotDrawer: React.FC = () => {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: "100%", opacity: 0 }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
-              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-white/15 bg-slate-950/80 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-[width] duration-300 font-sans overflow-hidden overscroll-contain ${
-                isExpanded ? "w-full md:w-[720px]" : "w-full sm:w-[480px]"
+              className={`fixed top-0 right-0 z-50 flex h-full flex-col border-l border-slate-200/85 bg-[#f8fafc]/95 text-slate-800 backdrop-blur-2xl shadow-[-16px_0_48px_rgba(15,23,42,0.12)] dark:border-white/10 dark:bg-[#0d0b1a]/95 dark:text-slate-100 dark:shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-[width] duration-300 font-sans overflow-hidden overscroll-contain ${
+                isExpanded ? "w-full md:w-[740px]" : "w-full sm:w-[500px]"
               }`}
             >
-              {/* Diffused Glow Elements (Behind Glass) */}
+              {/* Soft Pastel Diffused Glow Elements */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden -z-10">
-                <div className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-indigo-500/15 blur-3xl" />
-                <div className="absolute top-1/2 -left-20 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-                <div className="absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-violet-600/15 blur-3xl" />
+                <div
+                  className="absolute -top-24 -right-24 h-80 w-80 rounded-full blur-3xl opacity-20 dark:opacity-15"
+                  style={{ backgroundColor: currentColor }}
+                />
+                <div className="absolute top-1/2 -left-20 h-72 w-72 rounded-full bg-sky-300/20 dark:bg-blue-500/10 blur-3xl" />
+                <div className="absolute -bottom-24 right-10 h-80 w-80 rounded-full bg-purple-300/20 dark:bg-violet-600/15 blur-3xl" />
               </div>
 
-              {/* Glassmorphic Header */}
-              <div className="flex items-center justify-between border-b border-white/10 bg-white/5 backdrop-blur-xl px-3.5 py-3 shadow-sm relative">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-500/80 to-blue-500/80 text-white shadow-[0_4px_16px_rgba(99,102,241,0.3)] border border-white/20 backdrop-blur-md">
-                    <FiCpu className="text-sm" />
-                    <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/90 dark:border-white/10 dark:bg-white/[0.04] backdrop-blur-xl px-4 py-3.5 shadow-xs relative">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    style={{
+                      background: accentGrad,
+                      boxShadow: `0 6px 18px -4px ${currentColor}55`,
+                    }}
+                    className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white border border-white/25"
+                  >
+                    <FiCpu className="text-base" />
+                    <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-white dark:border-slate-900" />
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h2 className="text-xs font-bold text-white tracking-wide shrink-0">ARGUS AI Copilot</h2>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-1.5 py-0.2 text-[9px] font-medium text-emerald-300 backdrop-blur-sm shrink-0">
-                        <FiShield className="text-[9px]" /> Zero-Knowledge
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-[13.5px] font-bold text-slate-800 dark:text-white tracking-wide shrink-0">
+                        ARGUS AI Copilot
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:border-emerald-400/30 dark:text-emerald-300 shrink-0">
+                        <FiShield className="text-[10px]" /> Zero-Knowledge
                       </span>
                     </div>
 
@@ -954,23 +970,28 @@ export const CopilotDrawer: React.FC = () => {
                           return next;
                         });
                       }}
-                      className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-300 hover:text-white transition group truncate max-w-[190px] sm:max-w-[240px]"
+                      className="mt-0.5 flex items-center gap-1.5 text-[12px] text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition group truncate max-w-[200px] sm:max-w-[250px]"
                       title="คลิกเพื่อดูหรือสลับประวัติการสนทนา"
                     >
-                      <FiClock className="text-[10px] text-indigo-400 group-hover:rotate-12 transition-transform shrink-0" />
-                      <span className="truncate font-medium text-slate-200">
+                      <FiClock className="text-[11px] shrink-0 transition-transform group-hover:rotate-12" style={{ color: currentColor }} />
+                      <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
                         {currentSession ? currentSession.title : "สนทนาใหม่"}
                       </span>
-                      <FiChevronDown className="text-[10px] opacity-60 shrink-0" />
+                      <FiChevronDown className="text-[11px] opacity-60 shrink-0" />
                     </button>
                   </div>
                 </div>
 
                 {/* Header Controls */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={handleNewChat}
-                    className="flex items-center gap-1 h-7 px-2 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 hover:text-white border border-indigo-400/30 text-[11px] font-medium transition active:scale-95 shadow-sm"
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${currentColor} 12%, transparent)`,
+                      color: currentColor,
+                      borderColor: `color-mix(in srgb, ${currentColor} 28%, transparent)`,
+                    }}
+                    className="flex items-center gap-1 h-8 px-2.5 rounded-xl border text-[12px] font-semibold transition hover:opacity-85 active:scale-95 shadow-2xs dark:text-white"
                     title="เริ่มการสนทนาใหม่ (+ New Chat)"
                   >
                     <FiPlus className="text-xs" />
@@ -979,7 +1000,7 @@ export const CopilotDrawer: React.FC = () => {
 
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="hidden sm:flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/10 transition"
+                    className="hidden sm:flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition"
                     title={isExpanded ? "ย่อหน้าต่าง" : "ขยายหน้าต่าง"}
                   >
                     {isExpanded ? <FiMinimize2 className="text-xs" /> : <FiMaximize2 className="text-xs" />}
@@ -987,7 +1008,7 @@ export const CopilotDrawer: React.FC = () => {
 
                   <button
                     onClick={handleClearHistory}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-red-400 border border-transparent hover:border-white/10 transition"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-rose-400 border border-transparent hover:border-rose-200 dark:hover:border-white/10 transition"
                     title="ลบหรือล้างประวัติการสนทนานี้"
                   >
                     <FiTrash2 className="text-xs" />
@@ -995,10 +1016,10 @@ export const CopilotDrawer: React.FC = () => {
 
                   <button
                     onClick={() => setIsOpen(false)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/10 transition"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition"
                     title="ปิด Copilot (Esc)"
                   >
-                    <FiX className="text-sm" />
+                    <FiX className="text-base" />
                   </button>
                 </div>
               </div>
@@ -1014,7 +1035,7 @@ export const CopilotDrawer: React.FC = () => {
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.15 }}
                       onClick={() => setShowSessionList(false)}
-                      className="absolute inset-0 z-35 bg-black/25 backdrop-blur-[1px]"
+                      className="absolute inset-0 z-35 bg-slate-900/15 dark:bg-black/35 backdrop-blur-[1px]"
                     />
 
                     <motion.div
@@ -1023,17 +1044,18 @@ export const CopilotDrawer: React.FC = () => {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8, scale: 0.98 }}
                       transition={{ duration: 0.18 }}
-                      className="absolute top-[52px] inset-x-2 z-40 rounded-2xl border border-white/20 bg-slate-950/95 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+                      className="absolute top-[58px] inset-x-3 z-40 rounded-2xl border border-slate-200/90 bg-white/98 p-4 shadow-2xl dark:border-white/15 dark:bg-[#12101f]/98 backdrop-blur-2xl"
                     >
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                        <FiMessageSquare className="text-indigo-400" />
+                    <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100 dark:border-white/10">
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-slate-800 dark:text-white">
+                        <FiMessageSquare style={{ color: currentColor }} />
                         <span>ประวัติการสนทนา ({sessions.length})</span>
                       </div>
                       <button
                         type="button"
                         onClick={handleNewChat}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-[11px] font-semibold text-indigo-200 hover:text-white border border-indigo-400/30 transition shadow-sm"
+                        style={{ background: accentGrad }}
+                        className="flex items-center gap-1 px-3 py-1 rounded-xl text-[11.5px] font-semibold text-white transition shadow-xs hover:opacity-90"
                       >
                         <FiPlus className="text-xs" /> สนทนาใหม่
                       </button>
@@ -1041,7 +1063,7 @@ export const CopilotDrawer: React.FC = () => {
 
                     <div className="copilot-session-scroll-area max-h-72 overflow-y-auto space-y-1.5 pr-1 no-scrollbar overscroll-contain">
                       {sessions.length === 0 ? (
-                        <div className="py-6 text-center text-xs text-slate-400">
+                        <div className="py-6 text-center text-[12.5px] text-slate-400 dark:text-slate-400">
                           ยังไม่มีประวัติการสนทนา เริ่มส่งคำสั่งเพื่อบันทึกลงฐานข้อมูล
                         </div>
                       ) : (
@@ -1052,16 +1074,16 @@ export const CopilotDrawer: React.FC = () => {
                             <div
                               key={s.id}
                               onClick={() => !isEditing && handleSelectSession(s.id)}
-                              className={`group flex items-center justify-between p-2 rounded-xl transition cursor-pointer ${
+                              className={`group flex items-center justify-between p-2.5 rounded-xl transition cursor-pointer ${
                                 isCurrent
-                                  ? "bg-indigo-600/25 border border-indigo-500/40 text-white"
-                                  : "hover:bg-white/5 border border-transparent text-slate-300 hover:text-white"
+                                  ? "bg-blue-50/90 border border-blue-200 text-slate-900 dark:bg-indigo-600/25 dark:border-indigo-500/40 dark:text-white"
+                                  : "hover:bg-slate-50 border border-transparent text-slate-700 hover:text-slate-900 dark:hover:bg-white/5 dark:text-slate-300 dark:hover:text-white"
                               }`}
                             >
-                              <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
                                 <span
                                   className={`h-2 w-2 rounded-full shrink-0 ${
-                                    isCurrent ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" : "bg-slate-600"
+                                    isCurrent ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-slate-300 dark:bg-slate-600"
                                   }`}
                                 />
                                 {isEditing ? (
@@ -1075,12 +1097,12 @@ export const CopilotDrawer: React.FC = () => {
                                     }}
                                     onClick={(e) => e.stopPropagation()}
                                     autoFocus
-                                    className="bg-black/50 border border-indigo-400/60 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none w-full"
+                                    className="bg-white dark:bg-black/50 border border-blue-400 rounded-lg px-2 py-1 text-[12.5px] text-slate-800 dark:text-white focus:outline-none w-full"
                                   />
                                 ) : (
                                   <div className="truncate">
-                                    <div className="text-xs font-medium truncate">{s.title || "บทสนทนา"}</div>
-                                    <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                                    <div className="text-[13px] font-semibold truncate">{s.title || "บทสนทนา"}</div>
+                                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
                                       <span>
                                         {new Date(s.updated_at).toLocaleDateString([], {
                                           month: "short",
@@ -1100,7 +1122,7 @@ export const CopilotDrawer: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={(e) => handleSaveRename(s.id, e)}
-                                    className="p-1 hover:text-emerald-400 transition"
+                                    className="p-1.5 text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 transition"
                                     title="บันทึกชื่อ"
                                   >
                                     <FiCheck className="text-xs" />
@@ -1110,7 +1132,7 @@ export const CopilotDrawer: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={(e) => handleStartRename(s, e)}
-                                      className="p-1 text-slate-400 hover:text-indigo-300 transition"
+                                      className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-indigo-300 transition"
                                       title="เปลี่ยนชื่อ"
                                     >
                                       <FiEdit2 className="text-xs" />
@@ -1118,7 +1140,7 @@ export const CopilotDrawer: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={(e) => handleDeleteSession(s.id, e)}
-                                      className="p-1 text-slate-400 hover:text-rose-400 transition"
+                                      className="p-1.5 text-slate-400 hover:text-rose-500 transition"
                                       title="ลบประวัตินี้"
                                     >
                                       <FiTrash2 className="text-xs" />
@@ -1159,7 +1181,7 @@ export const CopilotDrawer: React.FC = () => {
                 />
               )}
 
-              {/* Glassmorphic Chat Input */}
+              {/* Chat Input */}
               <CopilotInput
                 onSendMessage={handleSendMessage}
                 onStopStreaming={handleStopStreaming}
@@ -1167,14 +1189,14 @@ export const CopilotDrawer: React.FC = () => {
                 quickPrompts={quickPrompts}
               />
 
-              {/* Clear History Confirmation Modal - Glassmorphic Overlay */}
+              {/* Clear History Confirmation Modal */}
               <AnimatePresence>
                 {showClearConfirm && (
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-slate-950/80 backdrop-blur-md"
+                    className="absolute inset-0 z-50 flex items-center justify-center p-5 bg-slate-900/35 dark:bg-slate-950/80 backdrop-blur-xs"
                     onClick={() => setShowClearConfirm(false)}
                   >
                     <motion.div
@@ -1183,14 +1205,14 @@ export const CopilotDrawer: React.FC = () => {
                       exit={{ scale: 0.9, opacity: 0, y: 12 }}
                       transition={{ type: "spring", damping: 26, stiffness: 320 }}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full max-w-sm rounded-2xl border border-white/20 bg-gradient-to-b from-slate-900/95 to-slate-950/95 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
+                      className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/15 dark:bg-[#12101f]"
                     >
                       <div className="flex flex-col items-center text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.3)] mb-3.5">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 border border-rose-200 text-rose-500 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-400 mb-3.5">
                           <FiTrash2 className="text-xl" />
                         </div>
-                        <h3 className="text-base font-bold text-white tracking-wide">ล้างประวัติการสนทนา?</h3>
-                        <p className="mt-2 text-xs text-slate-300/80 leading-relaxed">
+                        <h3 className="text-[16px] font-bold text-slate-800 dark:text-white tracking-wide">ล้างประวัติการสนทนา?</h3>
+                        <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-300/80 leading-relaxed">
                           ข้อความและผลลัพธ์ทั้งหมดในการสนทนานี้จะถูกลบออกจากหน่วยความจำชั่วคราว คุณจะไม่สามารถกู้คืนได้
                         </p>
                       </div>
@@ -1199,7 +1221,7 @@ export const CopilotDrawer: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowClearConfirm(false)}
-                          className="flex-1 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:text-white transition shadow-sm"
+                          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:hover:bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 transition"
                         >
                           ยกเลิก
                         </button>
@@ -1218,7 +1240,7 @@ export const CopilotDrawer: React.FC = () => {
                             sessionStorage.removeItem(STORAGE_KEY);
                             setShowClearConfirm(false);
                           }}
-                          className="flex-1 rounded-xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_4px_16px_rgba(244,63,94,0.35)] hover:shadow-[0_4px_22px_rgba(244,63,94,0.5)] transition"
+                          className="flex-1 rounded-xl bg-rose-500 hover:bg-rose-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-sm transition"
                         >
                           ล้างประวัติ
                         </button>
