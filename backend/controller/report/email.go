@@ -241,7 +241,7 @@ func GenerateAndSendCopilotReport(c *gin.Context, taskID, channel string, userID
 		if err != nil {
 			return result, fmt.Errorf("create protected LINE report link: %w", err)
 		}
-		message := fmt.Sprintf("📄 OpenVAS report for task %s\n%s", resolved.Name, downloadURL)
+		message := fmt.Sprintf("📄 รายงานผลการสแกน: %s\n%s\n\nกดลิงก์ด้านบนเพื่อเปิดดูหรือดาวน์โหลดรายงาน PDF ครับ", resolved.Name, downloadURL)
 		var failed []string
 		for _, n := range notifications {
 			if n.AppLineMaster == nil || strings.TrimSpace(n.AppLineMaster.Token) == "" || strings.TrimSpace(n.SendID) == "" {

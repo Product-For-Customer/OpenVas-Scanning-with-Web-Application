@@ -204,6 +204,21 @@ func nowInTZ(tz string) string {
 	return time.Now().In(loc).Format("02/01/2006 15:04")
 }
 
+func scanStatusThai(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "done", "finished":
+		return "เสร็จสิ้น"
+	case "running":
+		return "กำลังสแกน"
+	case "stopped":
+		return "ถูกหยุด"
+	case "interrupted":
+		return "ถูกขัดจังหวะ"
+	default:
+		return status
+	}
+}
+
 func buildScanStartMessage(s entity.AutoScanSchedule, targetName string) string {
 	tz := s.Timezone
 	if tz == "" {
@@ -214,14 +229,13 @@ func buildScanStartMessage(s entity.AutoScanSchedule, targetName string) string 
 		target = "-"
 	}
 	return fmt.Sprintf(
-		"🚀 Auto Scan เริ่มต้นแล้วครับ\n"+
+		"🚀 เริ่มสแกนอัตโนมัติตามกำหนดการ\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Task    : %s\n"+
-			"🎯 Target  : %s\n"+
-			"⏰ เวลา    : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 งานสแกน : %s\n"+
+			"🎯 เป้าหมาย : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"ระบบกำลังสแกนหา Vulnerability ครับ",
+			"กำลังตรวจหาช่องโหว่ในระบบ...",
 		s.TaskName, target, nowInTZ(tz), tz,
 	)
 }
@@ -236,20 +250,19 @@ func buildScanDoneMessage(s entity.AutoScanSchedule, status, targetName string) 
 		target = "-"
 	}
 	emoji := "✅"
-	label := "เสร็จสิ้นแล้วครับ"
-	desc := "การสแกนเสร็จสมบูรณ์ครับ"
+	label := "เสร็จสิ้นแล้ว"
+	desc := "ตรวจสอบรายงานผลได้ที่หน้าแดชบอร์ด"
 	if strings.EqualFold(status, "stopped") || strings.EqualFold(status, "interrupted") {
 		emoji = "⚠️"
-		label = "ถูกหยุดแล้วครับ"
-		desc = fmt.Sprintf("การสแกนถูกหยุด (สถานะ: %s)", status)
+		label = "ถูกหยุดก่อนกำหนด"
+		desc = fmt.Sprintf("สถานะ: %s", scanStatusThai(status))
 	}
 	return fmt.Sprintf(
-		"%s Auto Scan %s\n"+
+		"%s สแกนอัตโนมัติ%s\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Task    : %s\n"+
-			"🎯 Target  : %s\n"+
-			"⏰ เวลา    : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 งานสแกน : %s\n"+
+			"🎯 เป้าหมาย : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
 			"%s",
 		emoji, label, s.TaskName, target, nowInTZ(tz), tz, desc,
@@ -476,7 +489,7 @@ func triggerScheduledScan(s entity.AutoScanSchedule) {
 		log.Printf("❌ Auto scan failed: task=%q err=%v\n", s.TaskName, err)
 		// Notify LINE that scan FAILED to start
 		failMsg := fmt.Sprintf(
-			"❌ Auto Scan เริ่มไม่ได้ครับ\n📋 Task: %s\n⏰ %s (%s)\nข้อผิดพลาด: %v",
+			"❌ เริ่มสแกนอัตโนมัติไม่สำเร็จ\n📋 งานสแกน: %s\n⏰ เวลา: %s (%s)\nสาเหตุ: %v",
 			s.TaskName, nowInTZ(tz), tz, err,
 		)
 		go line.SendScanNotification(failMsg)

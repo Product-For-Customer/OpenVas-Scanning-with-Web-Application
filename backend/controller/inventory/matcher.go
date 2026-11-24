@@ -1049,7 +1049,7 @@ func reconcileInventoryRemediations(
 					Body:          fmt.Sprintf("Auto-opened from Firmware Inventory (%s %s v%s) — Urgency: %s, Due: %s.", item.Vendor, item.Product, item.Version, strings.ToUpper(v.UrgencyTier), dueStr),
 				})
 				if v.UrgencyTier == entity.UrgencyImmediate {
-					newlyOpenedImmediate = append(newlyOpenedImmediate, fmt.Sprintf("%s on %s (%s %s v%s)", v.CVEID, hostLabel, item.Vendor, item.Product, item.Version))
+					newlyOpenedImmediate = append(newlyOpenedImmediate, fmt.Sprintf("%s | เครื่อง %s (%s %s v%s)", v.CVEID, hostLabel, item.Vendor, item.Product, item.Version))
 				}
 			}
 			continue
@@ -1111,29 +1111,29 @@ func reconcileInventoryRemediations(
 				AuthorName:    "system",
 				Body:          verNote,
 			})
-			autoVerifiedClosed = append(autoVerifiedClosed, fmt.Sprintf("%s @ %s (upgraded to v%s)", cve, hostLabel, item.Version))
+			autoVerifiedClosed = append(autoVerifiedClosed, fmt.Sprintf("%s | เครื่อง %s (อัปเดตเป็น v%s แล้ว)", cve, hostLabel, item.Version))
 		}
 	}
 
 	// Send LINE notification if new Immediate firmware vulnerabilities or auto-verifications occurred
 	if len(newlyOpenedImmediate) > 0 || len(autoVerifiedClosed) > 0 {
 		var sb strings.Builder
-		sb.WriteString("🛡️ Firmware Inventory & Patch Alert\n")
+		sb.WriteString("🛡️ แจ้งเตือนเฟิร์มแวร์และการอัปเดต\n")
 		if len(newlyOpenedImmediate) > 0 {
-			sb.WriteString(fmt.Sprintf("\n🚨 IMMEDIATE Patch Required (%d):\n", len(newlyOpenedImmediate)))
+			sb.WriteString(fmt.Sprintf("\n🚨 ต้องรีบอัปเดตด่วน (%d รายการ)\n", len(newlyOpenedImmediate)))
 			for idx, m := range newlyOpenedImmediate {
 				if idx >= 5 {
-					sb.WriteString(fmt.Sprintf("… +%d more\n", len(newlyOpenedImmediate)-5))
+					sb.WriteString(fmt.Sprintf("… และอีก %d รายการ\n", len(newlyOpenedImmediate)-5))
 					break
 				}
 				sb.WriteString("• " + m + "\n")
 			}
 		}
 		if len(autoVerifiedClosed) > 0 {
-			sb.WriteString(fmt.Sprintf("\n✅ Firmware Patch Verified Closed (%d):\n", len(autoVerifiedClosed)))
+			sb.WriteString(fmt.Sprintf("\n✅ อัปเดตแก้ไขเรียบร้อยแล้ว (%d รายการ)\n", len(autoVerifiedClosed)))
 			for idx, m := range autoVerifiedClosed {
 				if idx >= 5 {
-					sb.WriteString(fmt.Sprintf("… +%d more\n", len(autoVerifiedClosed)-5))
+					sb.WriteString(fmt.Sprintf("… และอีก %d รายการ\n", len(autoVerifiedClosed)-5))
 					break
 				}
 				sb.WriteString("• " + m + "\n")

@@ -211,21 +211,21 @@ func buildFeedLineMessage(resultType string, message string, output string) stri
 func getFeedLineTitle(resultType string) (string, string) {
 	switch resultType {
 	case "server_error":
-		return "ระบบอัปเดต Feed ยังไม่พร้อมใช้งานครับ", "⚠️"
+		return "ระบบอัปเดตฐานข้อมูลช่องโหว่ยังไม่พร้อม", "⚠️"
 	case "unauthorized":
-		return "ไม่สามารถอัปเดต Feed ได้ครับ", "⛔"
+		return "ไม่มีสิทธิ์อัปเดตฐานข้อมูลช่องโหว่", "⛔"
 	case "already_running":
-		return "ระบบกำลังอัปเดต Feed อยู่ครับ", "⏳"
+		return "กำลังอัปเดตฐานข้อมูลช่องโหว่อยู่", "⏳"
 	case "timeout":
-		return "การอัปเดต Feed ใช้เวลานานเกินไปครับ", "⌛"
+		return "อัปเดตฐานข้อมูลช่องโหว่หมดเวลา", "⌛"
 	case "updated":
-		return "อัปเดต Feed ของ OpenVAS สำเร็จแล้วครับ", "✅"
+		return "อัปเดตฐานข้อมูลช่องโหว่สำเร็จ", "✅"
 	case "no_update":
-		return "ตรวจสอบ Feed ของ OpenVAS แล้วครับ", "📭"
+		return "ฐานข้อมูลช่องโหว่เป็นเวอร์ชันล่าสุดแล้ว", "📭"
 	case "failed":
-		return "อัปเดต Feed ของ OpenVAS ไม่สำเร็จครับ", "❌"
+		return "อัปเดตฐานข้อมูลช่องโหว่ไม่สำเร็จ", "❌"
 	default:
-		return "แจ้งเตือนสถานะ Feed ของ OpenVAS ครับ", "ℹ️"
+		return "แจ้งเตือนสถานะฐานข้อมูลช่องโหว่", "ℹ️"
 	}
 }
 

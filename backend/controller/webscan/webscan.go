@@ -243,9 +243,9 @@ func webScanNowInAppTZ() (string, string) {
 
 func webScanTypeLabel(scanType string) string {
 	if scanType == "full" {
-		return "Full Scan (Active)"
+		return "สแกนเชิงลึก (Active)"
 	}
-	return "Baseline Scan"
+	return "สแกนพื้นฐาน (Baseline)"
 }
 
 // NotifyCopilotScanStarted shares the normal scan-start notification with the
@@ -260,15 +260,14 @@ func buildWebScanStartMessage(targetName string, targetURL string, scanType stri
 		targetName = "-"
 	}
 	return fmt.Sprintf(
-		"🚀 Scan Application เริ่มต้นแล้วครับ\n"+
+		"🚀 เริ่มสแกนเว็บแอปพลิเคชัน\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Target : %s\n"+
-			"🔗 URL    : %s\n"+
-			"🛡️ ประเภท : %s\n"+
-			"⏰ เวลา   : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 เป้าหมาย : %s\n"+
+			"🔗 เว็บไซต์ : %s\n"+
+			"🛡️ รูปแบบ   : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"ระบบกำลังสแกนหาช่องโหว่ของ Web Application ครับ",
+			"กำลังตรวจหาช่องโหว่บนเว็บไซต์...",
 		targetName, targetURL, webScanTypeLabel(scanType), now, tz,
 	)
 }
@@ -279,15 +278,14 @@ func buildWebScanStopMessage(targetName string, targetURL string, scanType strin
 		targetName = "-"
 	}
 	return fmt.Sprintf(
-		"🛑 Scan Application ถูกหยุดแล้วครับ\n"+
+		"🛑 หยุดสแกนเว็บแอปพลิเคชันแล้ว\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Target : %s\n"+
-			"🔗 URL    : %s\n"+
-			"🛡️ ประเภท : %s\n"+
-			"⏰ เวลา   : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 เป้าหมาย : %s\n"+
+			"🔗 เว็บไซต์ : %s\n"+
+			"🛡️ รูปแบบ   : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"การสแกนถูกหยุดโดยผู้ใช้งานครับ",
+			"ผู้ใช้งานสั่งหยุดการสแกนเรียบร้อย",
 		targetName, targetURL, webScanTypeLabel(scanType), now, tz,
 	)
 }
@@ -301,15 +299,14 @@ func buildWebScanFailedMessage(targetName string, targetURL string, scanType str
 		errMsg = "ไม่ทราบสาเหตุ"
 	}
 	return fmt.Sprintf(
-		"❌ Scan Application ล้มเหลวครับ\n"+
+		"❌ สแกนเว็บแอปพลิเคชันไม่สำเร็จ\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Target : %s\n"+
-			"🔗 URL    : %s\n"+
-			"🛡️ ประเภท : %s\n"+
-			"⏰ เวลา   : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 เป้าหมาย : %s\n"+
+			"🔗 เว็บไซต์ : %s\n"+
+			"🛡️ รูปแบบ   : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"ข้อผิดพลาด: %s",
+			"สาเหตุ: %s",
 		targetName, targetURL, webScanTypeLabel(scanType), now, tz, errMsg,
 	)
 }
@@ -320,19 +317,18 @@ func buildWebScanDoneMessage(targetName string, targetURL string, scanType strin
 		targetName = "-"
 	}
 	return fmt.Sprintf(
-		"✅ Scan Application เสร็จสิ้นแล้วครับ\n"+
+		"✅ สแกนเว็บแอปพลิเคชันเสร็จสิ้น\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"📋 Target : %s\n"+
-			"🔗 URL    : %s\n"+
-			"🛡️ ประเภท : %s\n"+
-			"⏰ เวลา   : %s\n"+
-			"🌐 Timezone: %s\n"+
+			"📋 เป้าหมาย : %s\n"+
+			"🔗 เว็บไซต์ : %s\n"+
+			"🛡️ รูปแบบ   : %s\n"+
+			"⏰ เวลา    : %s (%s)\n"+
 			"━━━━━━━━━━━━━━━━━\n"+
-			"สรุปช่องโหว่ที่ตรวจพบครับ\n"+
-			"🔴 High          : %d\n"+
-			"🟠 Medium        : %d\n"+
-			"🟡 Low           : %d\n"+
-			"🔵 Informational : %d",
+			"📊 สรุปช่องโหว่ที่พบ\n"+
+			"🔴 สูง (High)    : %d\n"+
+			"🟠 กลาง (Medium) : %d\n"+
+			"🟡 ต่ำ (Low)     : %d\n"+
+			"🔵 ทั่วไป (Info)  : %d",
 		targetName, targetURL, webScanTypeLabel(scanType), now, tz,
 		counts["High"], counts["Medium"], counts["Low"], counts["Informational"],
 	)

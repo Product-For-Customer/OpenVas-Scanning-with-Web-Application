@@ -429,7 +429,7 @@ func deliverDigestLINE(s entity.AppReportDigestSchedule, filePath string) error 
 	}
 
 	publicURL := buildPublicPDFURL(filePath)
-	msg := fmt.Sprintf("📄 รายงานสรุปอัตโนมัติ: %s\n\nเปิดรายงานได้ที่:\n%s", s.Name, publicURL)
+	msg := fmt.Sprintf("📄 รายงานสรุปผลอัตโนมัติ: %s\n\nเปิดดูรายงาน PDF ได้ที่:\n%s", s.Name, publicURL)
 
 	items, err := listAppNotificationsByIDs(ids)
 	if err != nil {

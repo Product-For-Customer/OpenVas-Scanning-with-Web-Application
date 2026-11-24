@@ -648,10 +648,10 @@ func appendLineServiceFooter(message string, lineMaster *entity.AppLineMaster) s
 	lineMasterName := getLineMasterDisplayName(lineMaster)
 
 	if message == "" {
-		return fmt.Sprintf("ขอบคุณที่ใช้บริการ %s ครับผม 🙏", lineMasterName)
+		return fmt.Sprintf("ขอบคุณที่ใช้บริการ %s ครับ 🙏", lineMasterName)
 	}
 
-	return fmt.Sprintf("%s\n\nขอบคุณที่ใช้บริการ %s ครับผม 🙏", message, lineMasterName)
+	return fmt.Sprintf("%s\n\nขอบคุณที่ใช้บริการ %s ครับ 🙏", message, lineMasterName)
 }
 
 func buildAppNotificationWelcomeMessage(notification entity.AppNotification, lineMaster *entity.AppLineMaster) string {
@@ -662,38 +662,31 @@ func buildAppNotificationWelcomeMessage(notification entity.AppNotification, lin
 
 	lineMasterName := getLineMasterDisplayName(lineMaster)
 
-	return fmt.Sprintf(`สวัสดี %s 👋
-ผมคือ %s
+	return fmt.Sprintf(`สวัสดีคุณ %s 👋
+ผมคือ %s ผู้ช่วยแจ้งเตือนอัตโนมัติครับ
 
-ขอบคุณที่เชื่อมต่อกับระบบแจ้งเตือนอัตโนมัติผ่าน LINE
+เชื่อมต่อระบบแจ้งเตือนผ่าน LINE เรียบร้อยแล้ว ✅
+ระบบจะส่งสรุปเหตุการณ์สำคัญให้คุณทราบทันที ได้แก่:
+🔹 เริ่ม / หยุด / เสร็จสิ้นการสแกนช่องโหว่
+🔹 อัปเดตฐานข้อมูลช่องโหว่อัตโนมัติ
+🔹 รายงานสรุปผลการสแกน (PDF)
+🔹 แจ้งเตือนช่องโหว่เร่งด่วน & เกินกำหนดเวลา
 
-Auto Bot จะช่วยแจ้งสถานะการสแกน Target บนเครือข่าย รายงานการอัปเดตของระบบอัตโนมัติ และส่งรายงานสรุปผลการสแกนให้คุณทราบผ่าน LINE
-
-การแจ้งเตือนที่คุณจะได้รับ ได้แก่
-🔹 สถานะการเริ่มสแกน
-🔹 สถานะกำลังสแกน
-🔹 สถานะสแกนเสร็จสิ้น
-🔹 สถานะ Automation Update
-🔹 การส่งรายงานสรุปผลการสแกน
-
-คุณสามารถส่งเลขเพื่อใช้งานคำสั่งด่วนได้ดังนี้
-1️⃣ เช็คสถานะโดยรวมของ Target
-2️⃣ เช็ค Target Risk Score (เรียงจากคะเเนนความเสี่ยงสูงสุดไปต่ำสุด)
-3️⃣ เช็คช่องโหว่ระดับ Critical
-❔ ส่ง ? เพื่อทวนคำสั่งด่วนอีกครั้ง
-
-เมื่อมีเหตุการณ์สำคัญ ระบบจะแจ้งเตือนให้คุณทราบทันที ✅`, displayName, lineMasterName)
+📌 คำสั่งด่วน (พิมพ์ตัวเลขแล้วส่งได้เลย):
+1️⃣ ดูสถานะการสแกนทั้งหมด
+2️⃣ ดูคะแนนความเสี่ยงสูงสุด (Risk Score)
+3️⃣ ดูช่องโหว่ระดับวิกฤต (Critical)
+❔ พิมพ์ ? เพื่อดูเมนูคำสั่งอีกครั้ง`, displayName, lineMasterName)
 }
 
 func buildLineCommandMenuMessage() string {
-	return `นี่คือการทวนคำสั่งด่วนที่สามารถใช้งานได้ครับ
+	return `📌 เมนูคำสั่งด่วน (พิมพ์ตัวเลขเพื่อดูข้อมูล):
 
-คุณสามารถส่งเลขเพื่อใช้งานคำสั่งด่วนได้ดังนี้
-1️⃣ เช็คสถานะโดยรวมของ Target
-2️⃣ เช็ค Target Risk Score (เรียงจากคะเเนนความเสี่ยงสูงสุดไปต่ำสุด)
-3️⃣ เช็คช่องโหว่ระดับ Critical
+1️⃣ ดูสถานะการสแกนทั้งหมด
+2️⃣ ดูคะแนนความเสี่ยงสูงสุด (Risk Score)
+3️⃣ ดูช่องโหว่ระดับวิกฤต (Critical)
 
-หากต้องการดูคำสั่งอีกครั้ง สามารถส่ง ? ได้ครับ`
+❔ พิมพ์ ? เพื่อดูเมนูนี้ซ้ำอีกครั้งครับ`
 }
 
 func getOrCreateLineState(notification entity.AppNotification) *LineConversationState {
@@ -911,11 +904,10 @@ func buildRiskLimitTimeoutMessage() string {
 		cooldownMinutes = 1
 	}
 
-	return fmt.Sprintf(`คำขอเช็ค Target Risk Score หมดเวลาแล้วครับ
+	return fmt.Sprintf(`⏳ คำขอดูคะแนนความเสี่ยงหมดเวลาแล้ว
 
-ระบบได้ยกเลิกคำขอเดิมแล้ว เนื่องจากไม่มีการระบุจำนวน Target ภายใน %d นาที
-
-กรุณาเริ่มร้องขอใหม่อีกครั้งในอีก %d นาทีครับ`, minutes, cooldownMinutes)
+ระบบยกเลิกคำขอเดิมแล้ว เนื่องจากไม่มีการตอบกลับภายใน %d นาที
+สามารถพิมพ์เลข 2 เพื่อขอดูใหม่ได้ในอีก %d นาทีครับ`, minutes, cooldownMinutes)
 }
 
 func buildRiskInputLockedMessage() string {
@@ -924,11 +916,9 @@ func buildRiskInputLockedMessage() string {
 		minutes = 1
 	}
 
-	return fmt.Sprintf(`กรอกข้อมูลไม่ถูกต้องครบ %d ครั้งแล้วครับ
+	return fmt.Sprintf(`⚠️ กรอกข้อมูลไม่ถูกต้องครบ %d ครั้งแล้ว
 
-ระบบได้ยกเลิกคำขอเดิมแล้ว
-
-กรุณาเริ่มร้องขอใหม่อีกครั้งในอีก %d นาทีครับ`, lineMaxInvalidRiskInput, minutes)
+ระบบยกเลิกคำขอเดิมชั่วคราว กรุณาทำรายการใหม่ในอีก %d นาทีครับ`, lineMaxInvalidRiskInput, minutes)
 }
 
 func normalizeLineText(text string) string {
@@ -954,15 +944,15 @@ func getLineSendIDAndSourceType(event LineWebhookEvent) (string, bool, string) {
 func statusTextAndEmoji(status string) (string, string) {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "done":
-		return "Done", "✅"
+		return "เสร็จสิ้น", "✅"
 	case "running":
-		return "Running", "🟢"
+		return "กำลังสแกน", "🟢"
 	case "new":
-		return "New", "🆕"
+		return "รอเริ่มสแกน", "🆕"
 	case "stopped":
-		return "Stopped", "🛑"
+		return "หยุดสแกน", "🛑"
 	default:
-		return "New", "🆕"
+		return "รอเริ่มสแกน", "🆕"
 	}
 }
 
@@ -971,11 +961,11 @@ func buildTargetStatusMessage(lineMaster *entity.AppLineMaster) string {
 
 	allowedTaskIDs, err := FindLineManageLimitTaskIDs(db)
 	if err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลสถานะ Target ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลสถานะการสแกนได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(allowedTaskIDs) == 0 {
-		return appendLineServiceFooter("ยังไม่มี Target ในระบบครับ", lineMaster)
+		return appendLineServiceFooter("ยังไม่มีรายการเป้าหมายการสแกนในระบบครับ", lineMaster)
 	}
 
 	var rows []TargetStatusLineRow
@@ -993,7 +983,7 @@ func buildTargetStatusMessage(lineMaster *entity.AppLineMaster) string {
 		TaskBase AS (
 			SELECT
 				t.id AS task_id,
-				COALESCE(NULLIF(t.name, ''), 'Unknown Target') AS task_name,
+				COALESCE(NULLIF(t.name, ''), 'ไม่ระบุชื่อเป้าหมาย') AS task_name,
 
 				CASE
 					WHEN lr.report_id IS NULL THEN 'New'
@@ -1028,28 +1018,28 @@ func buildTargetStatusMessage(lineMaster *entity.AppLineMaster) string {
 	`
 
 	if err := db.Raw(query, allowedTaskIDs).Scan(&rows).Error; err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลสถานะ Target ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลสถานะการสแกนได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(rows) == 0 {
-		return appendLineServiceFooter("ยังไม่มี Target ในระบบครับ", lineMaster)
+		return appendLineServiceFooter("ยังไม่มีรายการเป้าหมายการสแกนในระบบครับ", lineMaster)
 	}
 
 	var b strings.Builder
-	b.WriteString("สถานะโดยรวมของ Target บนระบบครับ\n\n")
+	b.WriteString("📊 สถานะการสแกนทั้งหมดในระบบ\n\n")
 
 	for i, row := range rows {
 		statusText, emoji := statusTextAndEmoji(row.Status)
 
 		taskName := strings.TrimSpace(row.TaskName)
 		if taskName == "" {
-			taskName = "Unknown Target"
+			taskName = "ไม่ระบุชื่อเป้าหมาย"
 		}
 
 		b.WriteString(fmt.Sprintf("%d. %s : %s %s\n", i+1, taskName, statusText, emoji))
 
 		if b.Len() >= lineMaxMessageLength {
-			b.WriteString("\nแสดงผลบางส่วนเท่านั้น เนื่องจากข้อมูลมีจำนวนมากครับ")
+			b.WriteString("\nแสดงผลบางส่วนเนื่องจากข้อมูลมีจำนวนมากครับ")
 			break
 		}
 	}
@@ -1100,11 +1090,11 @@ func countTargetRiskRows() (int, error) {
 func buildAskRiskLimitMessage() string {
 	total, err := countTargetRiskRows()
 	if err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวน Target ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวนเป้าหมายได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if total == 0 {
-		return "ยังไม่มีข้อมูล Target Risk Score ในระบบครับ"
+		return "ยังไม่มีข้อมูลคะแนนความเสี่ยงในระบบครับ"
 	}
 
 	minutes := int(lineRiskInputTimeout.Minutes())
@@ -1114,13 +1104,12 @@ func buildAskRiskLimitMessage() string {
 
 	exampleText := buildRiskLimitExampleText(total)
 
-	return fmt.Sprintf(`ต้องการทราบ Target Risk Score กี่ Target ครับ
+	return fmt.Sprintf(`📊 ต้องการดูคะแนนความเสี่ยงกี่อันดับแรกครับ?
 
-ปัจจุบันท่านมี Target ในระบบทั้งหมด %d Target
+ในระบบมีทั้งหมด %d เป้าหมาย
+พิมพ์ตัวเลขที่ต้องการ เช่น %s
 
-กรุณากรอกเป็นตัวเลข เช่น %s ครับ
-
-หมายเหตุ: คำขอนี้จะหมดเวลาภายใน %d นาที หากยังไม่ระบุจำนวน Target`, total, exampleText, minutes)
+⏳ กรุณาตอบกลับภายใน %d นาทีครับ`, total, exampleText, minutes)
 }
 
 func buildTargetRiskScoreMessage(limit int, lineMaster *entity.AppLineMaster) string {
@@ -1128,11 +1117,11 @@ func buildTargetRiskScoreMessage(limit int, lineMaster *entity.AppLineMaster) st
 
 	allowedTaskIDs, err := FindLineManageLimitTaskIDs(db)
 	if err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูล Target Risk Score ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลคะแนนความเสี่ยงได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(allowedTaskIDs) == 0 {
-		return appendLineServiceFooter("ยังไม่มีข้อมูล Target Risk Score ในระบบครับ", lineMaster)
+		return appendLineServiceFooter("ยังไม่มีข้อมูลคะแนนความเสี่ยงในระบบครับ", lineMaster)
 	}
 
 	var rows []TargetRiskLineRow
@@ -1141,8 +1130,8 @@ func buildTargetRiskScoreMessage(limit int, lineMaster *entity.AppLineMaster) st
 		WITH latest_report_per_host_task AS (
 			SELECT DISTINCT ON (r.task, res.host)
 				r.task AS task_id,
-				COALESCE(NULLIF(t.name, ''), 'Unknown Target') AS task_name,
-				COALESCE(NULLIF(res.host, ''), 'Unknown IP') AS ip_address,
+				COALESCE(NULLIF(t.name, ''), 'ไม่ระบุชื่อเป้าหมาย') AS task_name,
+				COALESCE(NULLIF(res.host, ''), 'ไม่ระบุไอพี') AS ip_address,
 				r.id AS report_id,
 				r.creation_time
 			FROM public.reports r
@@ -1174,33 +1163,33 @@ func buildTargetRiskScoreMessage(limit int, lineMaster *entity.AppLineMaster) st
 	`
 
 	if err := db.Raw(query, allowedTaskIDs, limit).Scan(&rows).Error; err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูล Target Risk Score ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลคะแนนความเสี่ยงได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(rows) == 0 {
-		return appendLineServiceFooter("ยังไม่มีข้อมูล Target Risk Score ในระบบครับ", lineMaster)
+		return appendLineServiceFooter("ยังไม่มีข้อมูลคะแนนความเสี่ยงในระบบครับ", lineMaster)
 	}
 
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("Target Risk Score จำนวน %d Target ครับ\n\n", len(rows)))
+	b.WriteString(fmt.Sprintf("📊 อันดับคะแนนความเสี่ยงสูงสุด (%d รายการ)\n\n", len(rows)))
 
 	for i, row := range rows {
 		taskName := strings.TrimSpace(row.TaskName)
 		if taskName == "" {
-			taskName = "Unknown Target"
+			taskName = "ไม่ระบุชื่อเป้าหมาย"
 		}
 
 		ip := strings.TrimSpace(row.IPAddress)
 		if ip == "" {
-			ip = "Unknown IP"
+			ip = "ไม่ระบุไอพี"
 		}
 
 		b.WriteString(fmt.Sprintf("%d. %s\n", i+1, taskName))
-		b.WriteString(fmt.Sprintf("IP : %s\n", ip))
-		b.WriteString(fmt.Sprintf("Risk Score : %.2f\n\n", row.RiskScore))
+		b.WriteString(fmt.Sprintf("• ไอพี (IP) : %s\n", ip))
+		b.WriteString(fmt.Sprintf("• คะแนนความเสี่ยง : %.2f\n\n", row.RiskScore))
 
 		if b.Len() >= lineMaxMessageLength {
-			b.WriteString("แสดงผลบางส่วนเท่านั้น เนื่องจากข้อมูลมีจำนวนมากครับ")
+			b.WriteString("แสดงผลบางส่วนเนื่องจากข้อมูลมีจำนวนมากครับ")
 			break
 		}
 	}
@@ -1213,11 +1202,11 @@ func buildCriticalVulnerabilityMessage(lineMaster *entity.AppLineMaster) string 
 
 	allowedTaskIDs, err := FindLineManageLimitTaskIDs(db)
 	if err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลช่องโหว่ระดับ Critical ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลช่องโหว่ระดับวิกฤตได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(allowedTaskIDs) == 0 {
-		return appendLineServiceFooter("ขณะนี้ยังไม่พบช่องโหว่ระดับ Critical ในระบบครับ ✅", lineMaster)
+		return appendLineServiceFooter("ขณะนี้ยังไม่พบช่องโหว่ระดับวิกฤต (Critical) ในระบบครับ ✅", lineMaster)
 	}
 
 	var rows []CriticalVulnerabilityLineRow
@@ -1249,7 +1238,7 @@ func buildCriticalVulnerabilityMessage(lineMaster *entity.AppLineMaster) string 
 			SELECT
 				lrht.task_name,
 				lrht.host_ip,
-				COALESCE(NULLIF(BTRIM(n.name), ''), 'Unknown Vulnerability') AS vulnerability_name,
+				COALESCE(NULLIF(BTRIM(n.name), ''), 'ไม่ระบุชื่อช่องโหว่') AS vulnerability_name,
 				MAX(COALESCE(r.severity, 0))::float8 AS severity,
 				COUNT(*)::int AS total
 			FROM LatestReportPerHostTask lrht
@@ -1262,13 +1251,13 @@ func buildCriticalVulnerabilityMessage(lineMaster *entity.AppLineMaster) string 
 			GROUP BY
 				lrht.task_name,
 				lrht.host_ip,
-				COALESCE(NULLIF(BTRIM(n.name), ''), 'Unknown Vulnerability')
+				COALESCE(NULLIF(BTRIM(n.name), ''), 'ไม่ระบุชื่อช่องโหว่')
 		)
 
 		SELECT
-			COALESCE(NULLIF(BTRIM(task_name), ''), 'Unknown Target') AS task_name,
-			COALESCE(NULLIF(BTRIM(host_ip), ''), 'Unknown IP') AS ip_address,
-			COALESCE(NULLIF(BTRIM(vulnerability_name), ''), 'Unknown Vulnerability') AS vulnerability_name,
+			COALESCE(NULLIF(BTRIM(task_name), ''), 'ไม่ระบุชื่อเป้าหมาย') AS task_name,
+			COALESCE(NULLIF(BTRIM(host_ip), ''), 'ไม่ระบุไอพี') AS ip_address,
+			COALESCE(NULLIF(BTRIM(vulnerability_name), ''), 'ไม่ระบุชื่อช่องโหว่') AS vulnerability_name,
 			total,
 			severity
 		FROM CriticalVulnAgg
@@ -1283,39 +1272,39 @@ func buildCriticalVulnerabilityMessage(lineMaster *entity.AppLineMaster) string 
 	`
 
 	if err := db.Raw(query, allowedTaskIDs).Scan(&rows).Error; err != nil {
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลช่องโหว่ระดับ Critical ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถดึงข้อมูลช่องโหว่ระดับวิกฤตได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if len(rows) == 0 {
-		return appendLineServiceFooter("ขณะนี้ยังไม่พบช่องโหว่ระดับ Critical ในระบบครับ ✅", lineMaster)
+		return appendLineServiceFooter("ขณะนี้ยังไม่พบช่องโหว่ระดับวิกฤต (Critical) ในระบบครับ ✅", lineMaster)
 	}
 
 	var b strings.Builder
-	b.WriteString("ช่องโหว่ระดับ Critical ที่ตรวจพบครับ ⚠️\n\n")
+	b.WriteString("🚨 ช่องโหว่ระดับวิกฤต (Critical) ที่ตรวจพบ\n\n")
 
 	for i, row := range rows {
 		taskName := strings.TrimSpace(row.TaskName)
 		if taskName == "" {
-			taskName = "Unknown Target"
+			taskName = "ไม่ระบุชื่อเป้าหมาย"
 		}
 
 		ip := strings.TrimSpace(row.IPAddress)
 		if ip == "" {
-			ip = "Unknown IP"
+			ip = "ไม่ระบุไอพี"
 		}
 
 		vulnName := strings.TrimSpace(row.VulnerabilityName)
 		if vulnName == "" {
-			vulnName = "Unknown Vulnerability"
+			vulnName = "ไม่ระบุชื่อช่องโหว่"
 		}
 
-		b.WriteString(fmt.Sprintf("%d. %s - %s\n", i+1, taskName, ip))
-		b.WriteString(fmt.Sprintf("• %s\n", vulnName))
-		b.WriteString(fmt.Sprintf("• Total: %d\n", row.Total))
-		b.WriteString(fmt.Sprintf("• Severity: %.2f\n\n", row.Severity))
+		b.WriteString(fmt.Sprintf("%d. %s (%s)\n", i+1, taskName, ip))
+		b.WriteString(fmt.Sprintf("• ช่องโหว่ : %s\n", vulnName))
+		b.WriteString(fmt.Sprintf("• จำนวนที่พบ : %d จุด\n", row.Total))
+		b.WriteString(fmt.Sprintf("• ระดับความรุนแรง : %.2f\n\n", row.Severity))
 
 		if b.Len() >= lineMaxMessageLength {
-			b.WriteString("แสดงผลบางส่วนเท่านั้น เนื่องจากข้อมูลมีจำนวนมากครับ")
+			b.WriteString("แสดงผลบางส่วนเนื่องจากข้อมูลมีจำนวนมากครับ")
 			break
 		}
 	}
@@ -1327,12 +1316,12 @@ func handleRiskLimitInput(notification entity.AppNotification, lineMaster *entit
 	total, err := countTargetRiskRows()
 	if err != nil {
 		resetLineState(notification.SendID)
-		return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวน Target ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+		return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวนเป้าหมายได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 	}
 
 	if total == 0 {
 		resetLineState(notification.SendID)
-		return "ยังไม่มีข้อมูล Target Risk Score ในระบบครับ"
+		return "ยังไม่มีข้อมูลคะแนนความเสี่ยงในระบบครับ"
 	}
 
 	exampleText := buildRiskLimitExampleText(total)
@@ -1345,10 +1334,8 @@ func handleRiskLimitInput(notification entity.AppNotification, lineMaster *entit
 		}
 
 		return fmt.Sprintf(`กรุณากรอกเป็นตัวเลขอีกครั้งครับ
-
 ตัวอย่าง: %s
-
-ท่านยังสามารถกรอกใหม่ได้อีก %d ครั้ง`, exampleText, lineMaxInvalidRiskInput-invalidCount)
+(กรอกใหม่ได้อีก %d ครั้ง)`, exampleText, lineMaxInvalidRiskInput-invalidCount)
 	}
 
 	if limit <= 0 {
@@ -1357,32 +1344,22 @@ func handleRiskLimitInput(notification entity.AppNotification, lineMaster *entit
 			return buildRiskInputLockedMessage()
 		}
 
-		return fmt.Sprintf(`กรุณากรอกจำนวน Target มากกว่า 0 ครับ
-
-ปัจจุบันท่านมี Target ในระบบทั้งหมด %d Target
-
-ท่านยังสามารถกรอกใหม่ได้อีก %d ครั้ง`, total, lineMaxInvalidRiskInput-invalidCount)
+		return fmt.Sprintf(`กรุณากรอกจำนวนมากกว่า 0 ครับ
+(ในระบบมีทั้งหมด %d เป้าหมาย — กรอกใหม่ได้อีก %d ครั้ง)`, total, lineMaxInvalidRiskInput-invalidCount)
 	}
 
 	if limit > total {
 		invalidCount, locked := addInvalidRiskInput(notification)
 		if locked {
-			return fmt.Sprintf(`กรอกข้อมูลไม่ถูกต้องครบ %d ครั้งแล้วครับ
+			return fmt.Sprintf(`⚠️ กรอกข้อมูลเกินจำนวนครบ %d ครั้งแล้ว
 
-ปัจจุบันท่านมี Target ในระบบทั้งหมด %d Target
-
-ระบบได้ยกเลิกคำขอเดิมแล้ว
-
-กรุณาเริ่มร้องขอใหม่อีกครั้งในอีก %d นาทีครับ`, lineMaxInvalidRiskInput, total, int(lineRiskCooldownDuration.Minutes()))
+ระบบยกเลิกคำขอเดิมชั่วคราว (มีทั้งหมด %d เป้าหมาย)
+กรุณาทำรายการใหม่ในอีก %d นาทีครับ`, lineMaxInvalidRiskInput, total, int(lineRiskCooldownDuration.Minutes()))
 		}
 
-		return fmt.Sprintf(`จำนวนที่กรอกเกินจำนวน Target ที่มีอยู่ครับ
-
-ปัจจุบันท่านมี Target ในระบบทั้งหมด %d Target
-
+		return fmt.Sprintf(`จำนวนที่กรอกเกินที่มีอยู่ในระบบ (%d เป้าหมาย)
 กรุณากรอกตัวเลขไม่เกิน %d ครับ
-
-ท่านยังสามารถกรอกใหม่ได้อีก %d ครั้ง`, total, total, lineMaxInvalidRiskInput-invalidCount)
+(กรอกใหม่ได้อีก %d ครั้ง)`, total, total, lineMaxInvalidRiskInput-invalidCount)
 	}
 
 	resetLineState(notification.SendID)
@@ -1400,13 +1377,9 @@ func handleExistingLineCommand(notification entity.AppNotification, lineMaster *
 			seconds = 1
 		}
 
-		return fmt.Sprintf(`ขณะนี้ระบบพักคำขอชั่วคราวครับ
+		return fmt.Sprintf(`⏳ ระบบพักคำขอชั่วคราวครับ
 
-คำขอเดิมถูกยกเลิกแล้ว
-
-กรุณาเริ่มร้องขอใหม่อีกครั้งในอีกประมาณ %d วินาที
-
-หลังครบเวลาแล้ว กรุณาส่งเลข 2 เพื่อเริ่มคำขอ Target Risk Score ใหม่ครับ`, seconds)
+กรุณารออีกประมาณ %d วินาที แล้วพิมพ์เลข 2 เพื่อขอดูคะแนนความเสี่ยงใหม่อีกครั้ง`, seconds)
 	}
 
 	if !state.CooldownUntil.IsZero() && time.Now().After(state.CooldownUntil) {
@@ -1432,12 +1405,12 @@ func handleExistingLineCommand(notification entity.AppNotification, lineMaster *
 		total, err := countTargetRiskRows()
 		if err != nil {
 			resetLineState(notification.SendID)
-			return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวน Target ได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
+			return fmt.Sprintf("ขออภัยครับ ไม่สามารถตรวจสอบจำนวนเป้าหมายได้ในขณะนี้\n\nรายละเอียด: %s", err.Error())
 		}
 
 		if total == 0 {
 			resetLineState(notification.SendID)
-			return "ยังไม่มีข้อมูล Target Risk Score ในระบบครับ"
+			return "ยังไม่มีข้อมูลคะแนนความเสี่ยงในระบบครับ"
 		}
 
 		channelToken := ""

@@ -472,7 +472,7 @@ func SyncOnce() (int, error) {
 				}
 				addSystemNote(db, ex.ID, "system",
 					fmt.Sprintf("Reopened — still detected in scan report %s (%s).", r.ReportID, prev))
-				reopenedEvents = append(reopenedEvents, fmt.Sprintf("%s @ %s", r.VulnName, r.HostIP))
+				reopenedEvents = append(reopenedEvents, fmt.Sprintf("%s (เครื่อง %s)", r.VulnName, r.HostIP))
 				changed++
 			}
 			continue
@@ -518,7 +518,7 @@ func SyncOnce() (int, error) {
 		if err := db.Model(&entity.AppRemediation{}).Where("id = ?", ex.ID).Updates(updates).Error; err == nil {
 			addSystemNote(db, ex.ID, "system",
 				fmt.Sprintf("Verified closed — no longer detected in scan report %s (open for %.1f h).", lr.ReportID, mttr))
-			closedEvents = append(closedEvents, fmt.Sprintf("%s @ %s", ex.VulnName, ex.HostIP))
+			closedEvents = append(closedEvents, fmt.Sprintf("%s (เครื่อง %s)", ex.VulnName, ex.HostIP))
 			changed++
 		}
 	}
@@ -549,7 +549,7 @@ func notifyLifecycle(db *gorm.DB, now time.Time, closed, reopened []string) {
 	if len(breachedRows) > 0 {
 		ids := make([]uint, 0, len(breachedRows))
 		for _, b := range breachedRows {
-			breached = append(breached, fmt.Sprintf("%s @ %s (%s)", b.VulnName, b.HostIP, b.RiskLevel))
+			breached = append(breached, fmt.Sprintf("%s (เครื่อง %s | ความเสี่ยง: %s)", b.VulnName, b.HostIP, thaiRiskLevel(b.RiskLevel)))
 			ids = append(ids, b.ID)
 		}
 		// Mark them announced so the next sync doesn't repeat the alert.
@@ -566,18 +566,38 @@ func notifyLifecycle(db *gorm.DB, now time.Time, closed, reopened []string) {
 	}
 }
 
+func thaiRiskLevel(level string) string {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "critical":
+		return "วิกฤต"
+	case "high":
+		return "สูง"
+	case "medium":
+		return "ปานกลาง"
+	case "low":
+		return "ต่ำ"
+	case "info", "informational":
+		return "ทั่วไป"
+	default:
+		if strings.TrimSpace(level) == "" {
+			return "-"
+		}
+		return level
+	}
+}
+
 // buildLifecycleMessage formats the LINE alert. Kept compact: counts up top,
 // then up to 5 example items per category so a busy sync doesn't send a wall of
 // text.
 func buildLifecycleMessage(closed, reopened, breached []string) string {
 	var b strings.Builder
-	b.WriteString("🛡️ Remediation update\n")
+	b.WriteString("🛡️ สรุปความคืบหน้าการแก้ไขช่องโหว่\n")
 
 	writeSection := func(emoji, label string, items []string) {
 		if len(items) == 0 {
 			return
 		}
-		b.WriteString(fmt.Sprintf("\n%s %s: %d\n", emoji, label, len(items)))
+		b.WriteString(fmt.Sprintf("\n%s %s (%d รายการ)\n", emoji, label, len(items)))
 		limit := len(items)
 		if limit > 5 {
 			limit = 5
@@ -586,13 +606,13 @@ func buildLifecycleMessage(closed, reopened, breached []string) string {
 			b.WriteString("• " + it + "\n")
 		}
 		if len(items) > 5 {
-			b.WriteString(fmt.Sprintf("… +%d more\n", len(items)-5))
+			b.WriteString(fmt.Sprintf("… และอีก %d รายการ\n", len(items)-5))
 		}
 	}
 
-	writeSection("✅", "Verified closed", closed)
-	writeSection("⚠️", "Reopened", reopened)
-	writeSection("⏰", "SLA breached", breached)
+	writeSection("✅", "แก้ไขสำเร็จและตรวจสอบแล้ว", closed)
+	writeSection("⚠️", "พบช่องโหว่ซ้ำ (ต้องตรวจสอบใหม่)", reopened)
+	writeSection("⏰", "เกินกำหนดเวลาแก้ไข (SLA)", breached)
 	return strings.TrimRight(b.String(), "\n")
 }
 

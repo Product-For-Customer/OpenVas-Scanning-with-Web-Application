@@ -465,24 +465,24 @@ func buildScanStatusLineMessage(channel string, rawPayload string) (string, erro
 	}
 
 	emoji := "ℹ️"
-	title := "อัปเดตสถานะการสแกน OpenVAS"
+	title := "อัปเดตสถานะการสแกน"
 
 	switch channel {
 	case "scan_started":
 		emoji = "🚀"
-		title = "เริ่มสแกน OpenVAS แล้ว"
+		title = "เริ่มสแกนช่องโหว่แล้ว"
 	case "scan_stopped":
 		emoji = "🛑"
-		title = "หยุดการสแกน OpenVAS แล้ว"
+		title = "หยุดการสแกนแล้ว"
 	case "scan_done":
 		emoji = "✅"
-		title = "สแกน OpenVAS เสร็จสิ้นแล้ว"
+		title = "สแกนช่องโหว่เสร็จสิ้นแล้ว"
 	}
 
 	displayStatus := displayScanStatusText(channel, statusText)
 
 	msg := fmt.Sprintf(
-		"%s %s\nTarget: %s\nสถานะ: %s",
+		"%s %s\n━━━━━━━━━━━━━━━━━\n📋 งานสแกน: %s\n📌 สถานะ: %s",
 		emoji,
 		title,
 		taskName,

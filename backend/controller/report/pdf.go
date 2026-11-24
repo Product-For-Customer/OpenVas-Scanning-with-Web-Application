@@ -800,7 +800,7 @@ func SendPDFToLine(c *gin.Context) {
 	publicURL = buildPublicPDFURL(filePath)
 
 	msg := fmt.Sprintf(
-		"📄 สร้างรายงาน PDF สำเร็จแล้วครับ\n\nไฟล์รายงาน: %s\nเปิดรายงานได้ที่:\n%s",
+		"📄 สร้างรายงานผล PDF เรียบร้อยแล้ว\n\nชื่อไฟล์: %s\nเปิดดูรายงานได้ที่:\n%s",
 		filepath.Base(filePath),
 		publicURL,
 	)
