@@ -183,6 +183,9 @@ echo "Restarting dependent services to load refreshed feed..."
 
 docker compose -f "${COMPOSE_FILE}" restart gvmd ospd-openvas openvasd openvas || true
 
+echo "Pruning dangling images from feed update..."
+docker image prune -f || true
+
 echo "UPDATED=true"
 echo "RESULT_TYPE=updated"
 echo "[$(date -Iseconds)] FEED UPDATE AUTOMATION DONE"
