@@ -2242,7 +2242,7 @@ const ScanManagement: React.FC = () => {
               </div>
 
               {/* ── Footer: info + pagination ── */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 dark:border-white/8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-2.5 pl-4 pr-20 dark:border-white/8">
 
                 {/* Left: count + live badge */}
                 <div className="flex items-center gap-3">

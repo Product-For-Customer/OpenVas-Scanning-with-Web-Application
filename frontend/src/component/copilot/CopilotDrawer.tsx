@@ -868,33 +868,21 @@ export const CopilotDrawer: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsOpen(true)}
+            type="button"
+            aria-label={unreadScans > 0 ? `Open AI Copilot, ${unreadScans} scan notifications` : "Open AI Copilot"}
+            title="AI Copilot (Ctrl+Space)"
             style={{
               background: accentGrad,
               boxShadow: `0 10px 28px -6px ${currentColor}65`,
             }}
-            className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full px-4 py-3 text-white border border-white/30 transition-all group"
+            className="fixed bottom-6 right-6 z-40 grid h-12 w-12 place-items-center rounded-full text-white border border-white/30 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 group"
           >
+            <FiCpu aria-hidden="true" className="text-xl group-hover:rotate-12 transition-transform duration-300" />
             {unreadScans > 0 && (
-              <span role="status" aria-live="polite" className="absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-[12.5px] font-semibold text-emerald-700 shadow-lg dark:border-emerald-500/30 dark:bg-slate-900 dark:text-emerald-200">
-                มีสแกนสิ้นสุดแล้ว {unreadScans} งาน · เปิดดู
-              </span>
-            )}
-            <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm border border-white/25">
-              <FiCpu className="text-sm group-hover:rotate-12 transition-transform duration-300" />
-              <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
-              </span>
-            </div>
-            <span className="text-[13px] font-bold tracking-wide">AI Copilot</span>
-            {unreadScans > 0 && (
-              <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[11px] font-bold text-slate-950" aria-label={`${unreadScans} scan notifications`}>
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-emerald-400 px-1 text-[10px] font-bold text-slate-950 border border-white">
                 {unreadScans > 9 ? "9+" : unreadScans}
               </span>
             )}
-            <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-[10.5px] text-white border border-white/20 hidden sm:inline-block">
-              Ctrl+Space
-            </span>
           </motion.button>
         )}
       </AnimatePresence>
